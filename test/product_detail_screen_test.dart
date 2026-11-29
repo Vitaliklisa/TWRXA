@@ -321,12 +321,41 @@ void main() {
         )),
         findsOneWidget,
       );
+      expect(find.byType(AnimatedSwitcher), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('product-gallery-previous')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('product-gallery-next')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/black-back.jpg',
+        )),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('product-color-Black')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-XS')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-M')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('product-color-White')));
       await tester.pumpAndSettle();
       expect(find.text('Color: White'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/white-front.jpg',
+        )),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('product-gallery-next')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/white-back.jpg',
+        )),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('product-gallery-previous')));
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey(
           'product-image-https://images.example.com/white-front.jpg',

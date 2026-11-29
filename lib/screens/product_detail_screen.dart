@@ -76,6 +76,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   String? _selectedVariant;
   String? _selectedColor;
   String? _selectedSize;
+  final CarouselSliderController _galleryController =
+      CarouselSliderController();
   int _quantity = 1;
   int _activeImage = 0;
   bool _addingToCart = false;
@@ -176,6 +178,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           product,
           activeImages,
           height: wide ? 560 : (constraints.maxWidth * 1.05).clamp(300, 540),
+          showDesktopControls: wide,
         );
         final information = _productInformation(product);
         return SingleChildScrollView(
@@ -218,6 +221,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     StoreProduct product,
     List<String> activeImages, {
     required double height,
+    required bool showDesktopControls,
   }) {
     if (activeImages.isEmpty) {
       return Container(
@@ -236,40 +240,86 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
-          child: CarouselSlider.builder(
-            key: ValueKey(
-              'product-carousel-${_resolvedColor(product) ?? 'default'}',
-            ),
-            itemCount: activeImages.length,
-            itemBuilder: (context, index, realIndex) => SizedBox(
-              width: double.infinity,
-              child: Image.network(
-                key: ValueKey('product-image-${activeImages[index]}'),
-                activeImages[index],
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
-                    color: _panel,
-                    alignment: Alignment.center,
-                    child: const CircularProgressIndicator(color: _accent),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: _panel,
-                  alignment: Alignment.center,
-                  child: Icon(product.icon, size: 72, color: product.artColor),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CarouselSlider.builder(
+                key: const ValueKey('product-carousel'),
+                carouselController: _galleryController,
+                itemCount: activeImages.length,
+                itemBuilder: (context, index, realIndex) => SizedBox(
+                  width: double.infinity,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) =>
+                        FadeTransition(opacity: animation, child: child),
+                    child: Image.network(
+                      key: ValueKey('product-image-${activeImages[index]}'),
+                      activeImages[index],
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return Container(
+                          color: _panel,
+                          alignment: Alignment.center,
+                          child:
+                              const CircularProgressIndicator(color: _accent),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: _panel,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          product.icon,
+                          size: 72,
+                          color: product.artColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                options: CarouselOptions(
+                  height: height,
+                  viewportFraction: 1,
+                  initialPage: _activeImage,
+                  enableInfiniteScroll: false,
+                  onPageChanged: (index, reason) =>
+                      setState(() => _activeImage = index),
                 ),
               ),
-            ),
-            options: CarouselOptions(
-              height: height,
-              viewportFraction: 1,
-              initialPage: _activeImage,
-              enableInfiniteScroll: false,
-              onPageChanged: (index, reason) =>
-                  setState(() => _activeImage = index),
-            ),
+              if (showDesktopControls && activeImages.length > 1) ...[
+                Positioned(
+                  left: 16,
+                  child: _galleryArrow(
+                    key: const ValueKey('product-gallery-previous'),
+                    tooltip: 'Previous product image',
+                    icon: Icons.chevron_left_rounded,
+                    onPressed: _activeImage > 0
+                        ? () => _galleryController.previousPage(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeInOutCubic,
+                            )
+                        : null,
+                  ),
+                ),
+                Positioned(
+                  right: 16,
+                  child: _galleryArrow(
+                    key: const ValueKey('product-gallery-next'),
+                    tooltip: 'Next product image',
+                    icon: Icons.chevron_right_rounded,
+                    onPressed: _activeImage < activeImages.length - 1
+                        ? () => _galleryController.nextPage(
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeInOutCubic,
+                            )
+                        : null,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         if (activeImages.length > 1) ...[
@@ -293,6 +343,27 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _galleryArrow({
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    return IconButton.filled(
+      key: key,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.black.withValues(alpha: 0.72),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: Colors.black.withValues(alpha: 0.45),
+        disabledForegroundColor: Colors.white54,
+        minimumSize: const Size(44, 44),
+      ),
+      icon: Icon(icon, size: 24),
     );
   }
 
@@ -591,6 +662,15 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                           : sizes.isEmpty
                               ? null
                               : sizes.first;
+                    }
+                  });
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && _galleryController.ready) {
+                      _galleryController.animateToPage(
+                        0,
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeInOutCubic,
+                      );
                     }
                   });
                 }
