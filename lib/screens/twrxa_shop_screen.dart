@@ -19,6 +19,30 @@ const _black = Color(0xFF080B09);
 const _card = Color(0xFF111613);
 const _line = Color(0xFF28312B);
 
+class _AnnouncementHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _AnnouncementHeaderDelegate({required this.child});
+
+  final Widget child;
+
+  @override
+  double get minExtent => 34;
+
+  @override
+  double get maxExtent => 34;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) =>
+      SizedBox.expand(child: child);
+
+  @override
+  bool shouldRebuild(covariant _AnnouncementHeaderDelegate oldDelegate) =>
+      oldDelegate.child != child;
+}
+
 class TwrxaShopScreen extends ConsumerStatefulWidget {
   const TwrxaShopScreen({super.key});
 
@@ -764,7 +788,12 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
             return CustomScrollView(
               controller: _scrollController,
               slivers: [
-                SliverToBoxAdapter(child: _announcement()),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _AnnouncementHeaderDelegate(
+                    child: _announcement(),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: _header(
                     horizontal: horizontal,

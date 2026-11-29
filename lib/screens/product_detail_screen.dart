@@ -84,6 +84,24 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       backgroundColor: _background,
       appBar: AppBar(
         backgroundColor: _background,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(34),
+          child: Container(
+            height: 34,
+            width: double.infinity,
+            color: _accent,
+            alignment: Alignment.center,
+            child: const Text(
+              'TWRXA SUPPLY — THE NEW DROP IS LIVE',
+              style: TextStyle(
+                color: _background,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.7,
+              ),
+            ),
+          ),
+        ),
         title: const Text(
           'TWRXA',
           style: TextStyle(
@@ -530,37 +548,70 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       label: 'Color: $color',
       button: enabled,
       selected: selected,
-      child: InkWell(
-        key: ValueKey('product-color-$color'),
-        onTap: enabled ? () => _selectColor(product, color) : null,
-        customBorder: const CircleBorder(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          width: 44,
-          height: 44,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? Colors.white : _line,
-              width: selected ? 2 : 1,
+      child: MergeSemantics(
+        child: InkWell(
+          key: ValueKey('product-color-$color'),
+          onTap: enabled ? () => _selectColor(product, color) : null,
+          borderRadius: BorderRadius.circular(28),
+          child: SizedBox(
+            width: 62,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 44,
+                  height: 44,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? _accent : _line,
+                      width: selected ? 2 : 1,
+                    ),
+                    boxShadow: selected
+                        ? [
+                            BoxShadow(
+                              color: _accent.withValues(alpha: 0.38),
+                              blurRadius: 9,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : const [],
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: swatch,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _line.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: selected
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: swatch.computeLuminance() > 0.55
+                                ? Colors.black
+                                : Colors.white,
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  color,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: selected ? _accent : _muted,
+                    fontSize: 10,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: swatch,
-              shape: BoxShape.circle,
-              border: Border.all(color: _line.withValues(alpha: 0.7)),
-            ),
-            child: selected
-                ? Icon(
-                    Icons.check_rounded,
-                    size: 16,
-                    color: swatch.computeLuminance() > 0.55
-                        ? Colors.black
-                        : Colors.white,
-                  )
-                : null,
           ),
         ),
       ),
@@ -703,6 +754,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }
 
   void _showSizeGuide(StoreProduct product) {
+    final isHoodie = {
+          'HOODIES',
+          'HOODIE',
+          'SWEATSHIRT',
+          'SWEATSHIRTS',
+        }.contains(product.category.toUpperCase()) ||
+        product.name.toUpperCase().contains('HOODIE') ||
+        product.name.toUpperCase().contains('SWEATSHIRT');
+    final sizeGuideAsset = isHoodie
+        ? 'assets/images/hoodie-size-guide.png'
+        : 'assets/images/size-guide.png';
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -731,10 +793,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   child: AspectRatio(
                     aspectRatio: 1,
                     child: Image.asset(
-                      'assets/images/size-guide.png',
+                      sizeGuideAsset,
                       key: const ValueKey('product-size-guide-image'),
                       fit: BoxFit.contain,
-                      semanticLabel: 'T-shirt size measurement diagram',
+                      semanticLabel: isHoodie
+                          ? 'Hoodie size measurement diagram'
+                          : 'T-shirt size measurement diagram',
                     ),
                   ),
                 ),

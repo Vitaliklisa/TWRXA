@@ -577,20 +577,33 @@ describe("Cloudflare commerce API", () => {
     expect(services.stripeForms[0].get("shipping_address_collection[allowed_countries][0]")).toBe(
       "AD",
     );
-    expect(services.stripeForms[0].get("shipping_options[0][shipping_rate_data][type]")).toBe(
-      "fixed_amount",
+    const expectedShippingOptions = [
+      { amount: "399", name: "Economy (7-9 business days)", minimum: "7", maximum: "9" },
+      { amount: "495", name: "Standard (4-7 business days)", minimum: "4", maximum: "7" },
+      { amount: "799", name: "Express (1-2 business days)", minimum: "1", maximum: "2" },
+    ];
+    expectedShippingOptions.forEach((option, index) => {
+      const root = `shipping_options[${index}][shipping_rate_data]`;
+      expect(services.stripeForms[0].get(`${root}[type]`)).toBe("fixed_amount");
+      expect(services.stripeForms[0].get(`${root}[fixed_amount][amount]`)).toBe(option.amount);
+      expect(services.stripeForms[0].get(`${root}[fixed_amount][currency]`)).toBe("usd");
+      expect(services.stripeForms[0].get(`${root}[display_name]`)).toBe(option.name);
+      expect(services.stripeForms[0].get(`${root}[delivery_estimate][minimum][unit]`)).toBe(
+        "business_day",
+      );
+      expect(services.stripeForms[0].get(`${root}[delivery_estimate][minimum][value]`)).toBe(
+        option.minimum,
+      );
+      expect(services.stripeForms[0].get(`${root}[delivery_estimate][maximum][unit]`)).toBe(
+        "business_day",
+      );
+      expect(services.stripeForms[0].get(`${root}[delivery_estimate][maximum][value]`)).toBe(
+        option.maximum,
+      );
+    });
+    expect(services.stripeForms[0].has("shipping_options[3][shipping_rate_data][type]")).toBe(
+      false,
     );
-    expect(
-      services.stripeForms[0].get("shipping_options[0][shipping_rate_data][fixed_amount][amount]"),
-    ).toBe("0");
-    expect(
-      services.stripeForms[0].get(
-        "shipping_options[0][shipping_rate_data][fixed_amount][currency]",
-      ),
-    ).toBe("usd");
-    expect(
-      services.stripeForms[0].get("shipping_options[0][shipping_rate_data][display_name]"),
-    ).toBe("Free shipping");
     expect(services.stripeAccountLookups).toHaveLength(0);
     expect(services.stripeForms[0].has("payment_intent_data[transfer_data][destination]")).toBe(
       false,

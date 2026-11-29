@@ -4,6 +4,11 @@ import type { CheckoutLine } from "./checkout.ts";
 
 const stripeApiBase = "https://api.stripe.com/v1";
 const signatureToleranceSeconds = 300;
+const checkoutShippingOptions = [
+  { amount: 399, displayName: "Economy (7-9 business days)", minimum: 7, maximum: 9 },
+  { amount: 495, displayName: "Standard (4-7 business days)", minimum: 4, maximum: 7 },
+  { amount: 799, displayName: "Express (1-2 business days)", minimum: 1, maximum: 2 },
+];
 
 export type StripeAddress = {
   country?: string | null;
@@ -155,10 +160,17 @@ export async function createCheckoutSession(
   input.allowedCountries.forEach((country, index) => {
     form.set(`shipping_address_collection[allowed_countries][${index}]`, country);
   });
-  form.set("shipping_options[0][shipping_rate_data][type]", "fixed_amount");
-  form.set("shipping_options[0][shipping_rate_data][fixed_amount][amount]", "0");
-  form.set("shipping_options[0][shipping_rate_data][fixed_amount][currency]", "usd");
-  form.set("shipping_options[0][shipping_rate_data][display_name]", "Free shipping");
+  checkoutShippingOptions.forEach((option, index) => {
+    const root = `shipping_options[${index}][shipping_rate_data]`;
+    form.set(`${root}[type]`, "fixed_amount");
+    form.set(`${root}[fixed_amount][amount]`, String(option.amount));
+    form.set(`${root}[fixed_amount][currency]`, "usd");
+    form.set(`${root}[display_name]`, option.displayName);
+    form.set(`${root}[delivery_estimate][minimum][unit]`, "business_day");
+    form.set(`${root}[delivery_estimate][minimum][value]`, String(option.minimum));
+    form.set(`${root}[delivery_estimate][maximum][unit]`, "business_day");
+    form.set(`${root}[delivery_estimate][maximum][value]`, String(option.maximum));
+  });
   form.set("phone_number_collection[enabled]", "true");
   if (input.email) form.set("customer_email", input.email);
   form.set("metadata[orderId]", input.orderId);
