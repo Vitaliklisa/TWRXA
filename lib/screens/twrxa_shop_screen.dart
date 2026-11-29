@@ -791,17 +791,21 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _AnnouncementHeaderDelegate(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _announcement(),
-                        _header(
-                          horizontal: horizontal,
-                          wide: width > 720,
-                          compact: width < 430,
-                          bagLabel: bagLabel,
-                        ),
-                      ],
+                    child: Container(
+                      width: double.infinity,
+                      color: _black,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _announcement(),
+                          _header(
+                            horizontal: horizontal,
+                            wide: width > 720,
+                            compact: width < 430,
+                            bagLabel: bagLabel,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1335,7 +1339,7 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
                 ),
                 Positioned(
                   top: 12,
-                  left: 12,
+                  left: 18,
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -1658,34 +1662,33 @@ class _ProductArtwork extends StatelessWidget {
               ),
             ),
           Positioned(
-            right: -24,
-            top: -34,
+            right: -10,
+            top: -18,
             child: Container(
-              width: 140,
-              height: 140,
+              width: 84,
+              height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: product.artColor.withValues(alpha: 0.10),
               ),
             ),
           ),
-          Positioned.fill(
-            child: Center(
-              child: Icon(
-                product.icon,
-                size: height == null ? 106 : 132,
-                color: product.artColor.withValues(
-                  alpha: product.images.isEmpty ? 0.92 : 0.22,
+          if (product.images.isEmpty)
+            Positioned.fill(
+              child: Center(
+                child: Icon(
+                  product.icon,
+                  size: height == null ? 106 : 132,
+                  color: product.artColor.withValues(alpha: 0.92),
+                  shadows: [
+                    Shadow(
+                      color: product.artColor.withValues(alpha: 0.32),
+                      blurRadius: 28,
+                    ),
+                  ],
                 ),
-                shadows: [
-                  Shadow(
-                    color: product.artColor.withValues(alpha: 0.32),
-                    blurRadius: 28,
-                  ),
-                ],
               ),
             ),
-          ),
           Positioned(
             right: 13,
             bottom: 15,
