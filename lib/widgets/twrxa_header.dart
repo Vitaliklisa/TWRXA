@@ -59,7 +59,7 @@ class TwrxaHeader extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 16),
                 child: Row(
                   children: [
-                    if (!wide)
+                    if (!wide && onClose == null)
                       Builder(
                         builder: (context) => IconButton(
                           key: const ValueKey('store-drawer-button'),
@@ -69,7 +69,7 @@ class TwrxaHeader extends StatelessWidget {
                           icon: const Icon(Icons.menu_rounded),
                         ),
                       ),
-                    if (!wide) const SizedBox(width: 4),
+                    if (!wide && onClose == null) const SizedBox(width: 4),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -138,12 +138,7 @@ class TwrxaHeader extends StatelessWidget {
                     ),
                     if (onClose != null) ...[
                       const SizedBox(width: 8),
-                      IconButton(
-                        key: const ValueKey('product-close'),
-                        tooltip: 'Close product',
-                        onPressed: onClose,
-                        icon: const Icon(Icons.close_rounded),
-                      ),
+                      _AnimatedCloseButton(onPressed: onClose!),
                     ],
                   ],
                 ),
@@ -152,6 +147,44 @@ class TwrxaHeader extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _AnimatedCloseButton extends StatefulWidget {
+  const _AnimatedCloseButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_AnimatedCloseButton> createState() => _AnimatedCloseButtonState();
+}
+
+class _AnimatedCloseButtonState extends State<_AnimatedCloseButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      cursor: SystemMouseCursors.click,
+      child: AnimatedScale(
+        scale: _hovered ? 1.08 : 1,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        child: AnimatedRotation(
+          turns: _hovered ? 0.06 : 0,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: IconButton(
+            key: const ValueKey('product-close'),
+            tooltip: 'Close product',
+            onPressed: widget.onPressed,
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -395,13 +395,20 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          product.category.toUpperCase(),
-          style: const TextStyle(
-            color: _accent,
-            fontSize: 11,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.8,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: _accent.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            product.category.toUpperCase(),
+            style: const TextStyle(
+              color: _accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.8,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -532,54 +539,79 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ],
         ),
         const SizedBox(height: 22),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'QUANTITY',
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
-                ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const quantityLabel = Text(
+              'QUANTITY',
+              style: TextStyle(
+                color: _muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.5,
               ),
-            ),
-            _quantityButton(
-              icon: Icons.remove_rounded,
-              label: 'Decrease quantity',
-              onPressed:
-                  _quantity > 1 ? () => _setQuantity(_quantity - 1) : null,
-            ),
-            SizedBox(
-              width: 58,
-              child: TextField(
-                key: const ValueKey('product-quantity'),
-                controller: _quantityController,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(2),
+            );
+            final controls = Row(
+              key: const ValueKey('product-quantity-controls'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _quantityButton(
+                  icon: Icons.remove_rounded,
+                  label: 'Decrease quantity',
+                  onPressed:
+                      _quantity > 1 ? () => _setQuantity(_quantity - 1) : null,
+                ),
+                SizedBox(
+                  width: 58,
+                  child: TextField(
+                    key: const ValueKey('product-quantity'),
+                    controller: _quantityController,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(2),
+                    ],
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 10),
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: _onQuantityChanged,
+                    onEditingComplete: _commitQuantityInput,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                _quantityButton(
+                  icon: Icons.add_rounded,
+                  label: 'Increase quantity',
+                  onPressed: _quantity < maxCartLineQuantity
+                      ? () => _setQuantity(_quantity + 1)
+                      : null,
+                ),
+              ],
+            );
+
+            if (constraints.maxWidth < 380) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  quantityLabel,
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: controls,
+                  ),
                 ],
-                decoration: const InputDecoration(
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 10),
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: _onQuantityChanged,
-                onEditingComplete: _commitQuantityInput,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-            _quantityButton(
-              icon: Icons.add_rounded,
-              label: 'Increase quantity',
-              onPressed: _quantity < maxCartLineQuantity
-                  ? () => _setQuantity(_quantity + 1)
-                  : null,
-            ),
-          ],
+              );
+            }
+
+            return Row(
+              children: [
+                const Expanded(child: quantityLabel),
+                controls,
+              ],
+            );
+          },
         ),
         const SizedBox(height: 18),
         _HoverScale(

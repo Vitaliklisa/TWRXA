@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -141,6 +142,16 @@ void main() {
     final closeRect =
         tester.getRect(find.byKey(const ValueKey('product-close')));
     expect(closeRect.left, greaterThanOrEqualTo(bagRect.right));
+    final closeButton = find.byKey(const ValueKey('product-close'));
+    final closeScale = find.ancestor(
+      of: closeButton,
+      matching: find.byType(AnimatedScale),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(closeButton));
+    await mouse.moveTo(tester.getCenter(closeButton));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedScale>(closeScale).scale, 1.08);
     expect(find.byKey(const ValueKey('product-image-gallery')), findsOneWidget);
     expect(find.text('\$25.00'), findsOneWidget);
     expect(find.text('Recommended for purchase'), findsOneWidget);
@@ -376,6 +387,13 @@ void main() {
       expect(item['variant'], 'White / S');
       expect(item['variantId'], 103);
       expect(item['unitAmount'], 2500);
+
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('product-quantity-controls')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('product-gallery-next')), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }

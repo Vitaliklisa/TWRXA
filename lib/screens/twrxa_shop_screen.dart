@@ -1222,7 +1222,7 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
                   left: 26,
                   child: Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: _black.withValues(alpha: 0.76),
                       borderRadius: BorderRadius.circular(4),
