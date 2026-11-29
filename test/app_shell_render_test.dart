@@ -32,6 +32,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('TWRXA SUPPLY — THE NEW DROP IS LIVE'), findsOneWidget);
     expect(find.byKey(const ValueKey('brand-wordmark')), findsOneWidget);
     expect(find.text('BAG 0'), findsOneWidget);
     expect(find.textContaining('BUILT FOR'), findsOneWidget);

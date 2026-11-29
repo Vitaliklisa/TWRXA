@@ -31,7 +31,7 @@ class TwrxaHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final wide = width > 720;
+        final wide = width > 840;
         final compact = width < 430;
         final horizontal = width < 600 ? 20.0 : 44.0;
         return Container(
