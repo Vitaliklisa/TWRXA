@@ -137,6 +137,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Printify Tee'), findsOneWidget);
+    final bagRect = tester.getRect(find.byKey(const ValueKey('cart-button')));
+    final closeRect = tester.getRect(find.byKey(const ValueKey('product-close')));
+    expect(closeRect.left, greaterThanOrEqualTo(bagRect.right));
     expect(find.byKey(const ValueKey('product-image-gallery')), findsOneWidget);
     expect(find.text('\$25.00'), findsOneWidget);
     expect(find.text('Recommended for purchase'), findsOneWidget);

@@ -70,14 +70,6 @@ class TwrxaHeader extends StatelessWidget {
                         ),
                       ),
                     if (!wide) const SizedBox(width: 4),
-                    if (onClose != null)
-                      IconButton(
-                        key: const ValueKey('product-close'),
-                        tooltip: 'Close product',
-                        onPressed: onClose,
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    if (onClose != null) const SizedBox(width: 6),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -144,6 +136,15 @@ class TwrxaHeader extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (onClose != null) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        key: const ValueKey('product-close'),
+                        tooltip: 'Close product',
+                        onPressed: onClose,
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
                   ],
                 ),
               ),

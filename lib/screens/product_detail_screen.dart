@@ -281,10 +281,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             effect: const ExpandingDotsEffect(
               activeDotColor: _accent,
               dotColor: Color(0xFF546057),
-              dotHeight: 4,
-              dotWidth: 4,
+              dotHeight: 5,
+              dotWidth: 5,
               expansionFactor: 1.5,
-              spacing: 5,
+              spacing: 9,
             ),
           ),
         ],
