@@ -1,5 +1,5 @@
-import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,18 +76,85 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   String? _selectedVariant;
   String? _selectedColor;
   String? _selectedSize;
-  final CarouselSliderController _galleryController =
-      CarouselSliderController();
+  final PageController _galleryPageController = PageController();
+  final ScrollController _recommendedScrollController = ScrollController();
   int _quantity = 1;
   int _activeImage = 0;
   bool _addingToCart = false;
   bool _quantityInputValid = true;
+  bool _canScrollRecommendedBack = false;
+  bool _canScrollRecommendedForward = true;
   final _quantityController = TextEditingController(text: '1');
 
   @override
+  void initState() {
+    super.initState();
+    _recommendedScrollController.addListener(_syncRecommendedScrollButtons);
+  }
+
+  @override
   void dispose() {
+    _galleryPageController.dispose();
+    _recommendedScrollController
+      ..removeListener(_syncRecommendedScrollButtons)
+      ..dispose();
     _quantityController.dispose();
     super.dispose();
+  }
+
+  void _syncRecommendedScrollButtons() {
+    if (!mounted || !_recommendedScrollController.hasClients) return;
+    final position = _recommendedScrollController.position;
+    final canScrollBack = position.pixels > 1;
+    final canScrollForward = position.pixels < position.maxScrollExtent - 1;
+    if (canScrollBack != _canScrollRecommendedBack ||
+        canScrollForward != _canScrollRecommendedForward) {
+      setState(() {
+        _canScrollRecommendedBack = canScrollBack;
+        _canScrollRecommendedForward = canScrollForward;
+      });
+    }
+  }
+
+  void _scrollRecommendedProducts(bool forward) {
+    if (!_recommendedScrollController.hasClients) return;
+    final position = _recommendedScrollController.position;
+    final distance = position.viewportDimension * 0.8;
+    final target = (position.pixels + (forward ? distance : -distance))
+        .clamp(0.0, position.maxScrollExtent)
+        .toDouble();
+    _recommendedScrollController.animateTo(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  void _resetGalleryToColor(String color, StoreProduct product) {
+    setState(() {
+      _selectedColor = color;
+      _activeImage = 0;
+      final sizes = product.sizeOptionsForColor(color);
+      if (!sizes.contains(_selectedSize)) {
+        _selectedSize = sizes.contains('M')
+            ? 'M'
+            : sizes.isEmpty
+                ? null
+                : sizes.first;
+      }
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_galleryPageController.hasClients) return;
+      final colorImages = product.imagesForColor(color);
+      if (colorImages.isNotEmpty) {
+        _galleryPageController.animateToPage(
+          0,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
   }
 
   void _showBag() {
@@ -243,50 +310,46 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              CarouselSlider.builder(
-                key: const ValueKey('product-carousel'),
-                carouselController: _galleryController,
-                itemCount: activeImages.length,
-                itemBuilder: (context, index, realIndex) => SizedBox(
-                  width: double.infinity,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Image.network(
-                      key: ValueKey('product-image-${activeImages[index]}'),
-                      activeImages[index],
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, progress) {
-                        if (progress == null) return child;
-                        return Container(
+              SizedBox(
+                height: height,
+                child: PageView.builder(
+                  key: const ValueKey('product-carousel'),
+                  controller: _galleryPageController,
+                  itemCount: activeImages.length,
+                  onPageChanged: (index) =>
+                      setState(() => _activeImage = index),
+                  itemBuilder: (context, index) => SizedBox.expand(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) =>
+                          FadeTransition(opacity: animation, child: child),
+                      child: Image.network(
+                        key: ValueKey('product-image-${activeImages[index]}'),
+                        activeImages[index],
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            color: _panel,
+                            alignment: Alignment.center,
+                            child:
+                                const CircularProgressIndicator(color: _accent),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) => Container(
                           color: _panel,
                           alignment: Alignment.center,
-                          child:
-                              const CircularProgressIndicator(color: _accent),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: _panel,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          product.icon,
-                          size: 72,
-                          color: product.artColor,
+                          child: Icon(
+                            product.icon,
+                            size: 72,
+                            color: product.artColor,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                options: CarouselOptions(
-                  height: height,
-                  viewportFraction: 1,
-                  initialPage: _activeImage,
-                  enableInfiniteScroll: false,
-                  onPageChanged: (index, reason) =>
-                      setState(() => _activeImage = index),
                 ),
               ),
               if (showDesktopControls && activeImages.length > 1) ...[
@@ -297,7 +360,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     tooltip: 'Previous product image',
                     icon: Icons.chevron_left_rounded,
                     onPressed: _activeImage > 0
-                        ? () => _galleryController.previousPage(
+                        ? () => _galleryPageController.previousPage(
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeInOutCubic,
                             )
@@ -311,7 +374,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     tooltip: 'Next product image',
                     icon: Icons.chevron_right_rounded,
                     onPressed: _activeImage < activeImages.length - 1
-                        ? () => _galleryController.nextPage(
+                        ? () => _galleryPageController.nextPage(
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeInOutCubic,
                             )
@@ -682,31 +745,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         selected: selected,
         child: InkWell(
           key: ValueKey('product-color-$color'),
-          onTap: enabled
-              ? () {
-                  setState(() {
-                    _selectedColor = color;
-                    _activeImage = 0;
-                    final sizes = product.sizeOptionsForColor(color);
-                    if (!sizes.contains(_selectedSize)) {
-                      _selectedSize = sizes.contains('M')
-                          ? 'M'
-                          : sizes.isEmpty
-                              ? null
-                              : sizes.first;
-                    }
-                  });
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && _galleryController.ready) {
-                      _galleryController.animateToPage(
-                        0,
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeInOutCubic,
-                      );
-                    }
-                  });
-                }
-              : null,
+          onTap: enabled ? () => _resetGalleryToColor(color, product) : null,
           customBorder: const CircleBorder(),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
@@ -795,83 +834,15 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         .toList(growable: false);
     if (recommended.isEmpty) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Recommended for purchase',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.5,
-          ),
-        ),
-        const SizedBox(height: 18),
-        SizedBox(
-          height: 258,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: recommended.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (context, index) {
-              final item = recommended[index];
-              return SizedBox(
-                width: 188,
-                child: Material(
-                  color: _panel,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('recommended-product-${item.id}'),
-                    onTap: () => Navigator.of(context)
-                        .pushNamed(Routes.productDetailPath(item.id)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: item.images.isNotEmpty
-                              ? Image.network(
-                                  item.images.first,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      Icon(item.icon,
-                                          size: 52, color: item.artColor),
-                                )
-                              : Icon(item.icon, size: 52, color: item.artColor),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                _formatPrice(item, item.price),
-                                style: const TextStyle(
-                                  color: _accent,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+    return _RecommendedProductsCarousel(
+      products: recommended,
+      controller: _recommendedScrollController,
+      canScrollBackward: _canScrollRecommendedBack,
+      canScrollForward: _canScrollRecommendedForward,
+      onScroll: _scrollRecommendedProducts,
+      onMetricsChanged: _syncRecommendedScrollButtons,
+      onProductTap: (item) =>
+          Navigator.of(context).pushNamed(Routes.productDetailPath(item.id)),
     );
   }
 
@@ -1233,4 +1204,242 @@ class _ProductStateMessage extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _RecommendedProductsCarousel extends StatelessWidget {
+  const _RecommendedProductsCarousel({
+    required this.products,
+    required this.controller,
+    required this.canScrollBackward,
+    required this.canScrollForward,
+    required this.onScroll,
+    required this.onMetricsChanged,
+    required this.onProductTap,
+  });
+
+  final List<StoreProduct> products;
+  final ScrollController controller;
+  final bool canScrollBackward;
+  final bool canScrollForward;
+  final ValueChanged<bool> onScroll;
+  final VoidCallback onMetricsChanged;
+  final ValueChanged<StoreProduct> onProductTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Recommended for purchase',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: 18),
+        SizedBox(
+          height: 258,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final desktop = constraints.maxWidth >= 900;
+              return Row(
+                children: [
+                  if (desktop)
+                    _navigationButton(
+                      key: const ValueKey('recommended-carousel-previous'),
+                      tooltip: 'Scroll recommended products left',
+                      icon: Icons.chevron_left_rounded,
+                      enabled: canScrollBackward,
+                      onPressed: () => onScroll(false),
+                    ),
+                  if (desktop) const SizedBox(width: 8),
+                  Expanded(
+                    child: NotificationListener<ScrollMetricsNotification>(
+                      onNotification: (_) {
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => onMetricsChanged(),
+                        );
+                        return false;
+                      },
+                      child: Listener(
+                        onPointerSignal: (event) {
+                          if (event is! PointerScrollEvent ||
+                              !controller.hasClients) {
+                            return;
+                          }
+                          final position = controller.position;
+                          if (!position.hasContentDimensions) return;
+                          final delta = event.scrollDelta.dy != 0
+                              ? event.scrollDelta.dy
+                              : event.scrollDelta.dx;
+                          if (delta == 0) return;
+                          controller.jumpTo(
+                            (position.pixels + delta)
+                                .clamp(0.0, position.maxScrollExtent)
+                                .toDouble(),
+                          );
+                        },
+                        child: ListView.separated(
+                          key: const ValueKey('recommended-products-list'),
+                          controller: controller,
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
+                          ),
+                          itemCount: products.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 14),
+                          itemBuilder: (context, index) {
+                            final product = products[index];
+                            return _RecommendedProductCard(
+                              product: product,
+                              onTap: () => onProductTap(product),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (desktop) const SizedBox(width: 8),
+                  if (desktop)
+                    _navigationButton(
+                      key: const ValueKey('recommended-carousel-next'),
+                      tooltip: 'Scroll recommended products right',
+                      icon: Icons.chevron_right_rounded,
+                      enabled: canScrollForward,
+                      onPressed: () => onScroll(true),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _navigationButton({
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton.filled(
+      key: key,
+      tooltip: tooltip,
+      onPressed: enabled ? onPressed : null,
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xFF1A211D),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: const Color(0xFF111613),
+        disabledForegroundColor: _muted,
+        minimumSize: const Size(44, 44),
+      ),
+      icon: Icon(icon, size: 24),
+    );
+  }
+}
+
+class _RecommendedProductCard extends StatefulWidget {
+  const _RecommendedProductCard({
+    required this.product,
+    required this.onTap,
+  });
+
+  final StoreProduct product;
+  final VoidCallback onTap;
+
+  @override
+  State<_RecommendedProductCard> createState() =>
+      _RecommendedProductCardState();
+}
+
+class _RecommendedProductCardState extends State<_RecommendedProductCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = widget.product;
+    final hasHoverImage = product.images.length > 1;
+    final showingHoverImage = _hovered && hasHoverImage;
+
+    return SizedBox(
+      width: 188,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        cursor: SystemMouseCursors.click,
+        child: Material(
+          color: _panel,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: ValueKey('recommended-product-${product.id}'),
+            onTap: widget.onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) =>
+                        FadeTransition(opacity: animation, child: child),
+                    child: product.images.isNotEmpty
+                        ? Image.network(
+                            key: ValueKey(
+                              'recommended-image-${product.id}-${showingHoverImage ? 'hover' : 'primary'}',
+                            ),
+                            product.images[showingHoverImage ? 1 : 0],
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              product.icon,
+                              size: 52,
+                              color: product.artColor,
+                            ),
+                          )
+                        : Icon(
+                            key: ValueKey(
+                                'recommended-image-${product.id}-fallback'),
+                            product.icon,
+                            size: 52,
+                            color: product.artColor,
+                          ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        NumberFormat.simpleCurrency(
+                          name: product.currency.toUpperCase(),
+                        ).format(product.price / 100),
+                        style: const TextStyle(
+                          color: _accent,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

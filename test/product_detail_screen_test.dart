@@ -105,6 +105,10 @@ void main() {
       'price': 3000,
       'currency': 'usd',
       'createdAt': Timestamp.fromDate(DateTime(2026, 8, 2)),
+      'images': [
+        'https://images.example.com/recommended-front.jpg',
+        'https://images.example.com/recommended-back.jpg',
+      ],
     });
     await firestore.collection('products').doc('invalid-price').set({
       'active': true,
@@ -136,6 +140,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(productCard);
     await tester.pumpAndSettle();
+    for (var index = 1; index <= 6; index++) {
+      await firestore.collection('products').doc('recommendation-$index').set({
+        'active': true,
+        'name': 'Recommendation $index',
+        'category': 'T-SHIRTS',
+        'description': 'Another product for the recommendation carousel.',
+        'price': 3200,
+        'currency': 'usd',
+        'createdAt': Timestamp.fromDate(DateTime(2026, 8, 2 + index)),
+        'images': [
+          'https://images.example.com/recommendation-$index-front.jpg',
+          'https://images.example.com/recommendation-$index-back.jpg',
+        ],
+      });
+    }
+    await tester.pumpAndSettle();
 
     expect(find.text('Printify Tee'), findsOneWidget);
     final bagRect = tester.getRect(find.byKey(const ValueKey('cart-button')));
@@ -155,8 +175,59 @@ void main() {
     expect(find.byKey(const ValueKey('product-image-gallery')), findsOneWidget);
     expect(find.text('\$25.00'), findsOneWidget);
     expect(find.text('Recommended for purchase'), findsOneWidget);
-    expect(find.byKey(const ValueKey('recommended-product-recommended-tee')),
-        findsOneWidget);
+    final recommendedCard =
+        find.byKey(const ValueKey('recommended-product-recommended-tee'));
+    expect(recommendedCard, findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('recommended-carousel-next')),
+    );
+    await tester.pumpAndSettle();
+    final recommendedList = find.byKey(
+      const ValueKey('recommended-products-list'),
+    );
+    final recommendedScrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: recommendedList,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    final startingOffset = recommendedScrollable.position.pixels;
+    await tester.tap(
+      find.byKey(const ValueKey('recommended-carousel-next')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      recommendedScrollable.position.pixels,
+      greaterThan(startingOffset),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('recommended-carousel-previous')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(recommendedCard);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(
+        const ValueKey('recommended-image-recommended-tee-primary'),
+      ),
+      findsOneWidget,
+    );
+    final cardCenter = tester.getCenter(recommendedCard);
+    await mouse.moveTo(cardCenter);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('recommended-image-recommended-tee-hover')),
+      findsOneWidget,
+    );
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(
+        const ValueKey('recommended-image-recommended-tee-primary'),
+      ),
+      findsOneWidget,
+    );
     await tester
         .ensureVisible(find.byKey(const ValueKey('product-size-guide')));
     await tester.tap(find.byKey(const ValueKey('product-size-guide')));
