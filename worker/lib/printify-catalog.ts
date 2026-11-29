@@ -267,6 +267,23 @@ export function mapPrintifyProduct(product: PrintifyProduct, currency: string, n
         ),
       ]
     : [];
+  const variantImages: Record<string, string[]> = {};
+  if (Array.isArray(product.images)) {
+    for (const image of product.images) {
+      if (!image || typeof image !== "object") continue;
+      const src = "src" in image && typeof image.src === "string" ? image.src : null;
+      if (!src || !/^https:\/\//i.test(src) || !("variant_ids" in image)) continue;
+      const variantIds = Array.isArray(image.variant_ids) ? image.variant_ids : [];
+      for (const variantId of variantIds) {
+        if (!Number.isSafeInteger(variantId)) continue;
+        const entry = entries.find((candidate) => candidate.variant.id === variantId);
+        if (!entry?.color) continue;
+        const colorImages = variantImages[entry.color] ?? [];
+        if (!colorImages.includes(src)) colorImages.push(src);
+        variantImages[entry.color] = colorImages;
+      }
+    }
+  }
   const tags = Array.isArray(product.tags)
     ? product.tags.filter((tag): tag is string => typeof tag === "string")
     : [];
@@ -291,6 +308,7 @@ export function mapPrintifyProduct(product: PrintifyProduct, currency: string, n
       price: entries.length > 0 ? Math.min(...entries.map((entry) => entry.variant.price)) : 0,
       currency: currency.toLowerCase(),
       images,
+      variantImages,
       imageUrl: images[0] ?? null,
       category: tags[0] ?? (entries.some((entry) => entry.size) ? "APPAREL" : "ACCESSORIES"),
       tags,

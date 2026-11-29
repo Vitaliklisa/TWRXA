@@ -111,6 +111,49 @@ describe("Printify catalog mapping", () => {
     ]);
   });
 
+  it("groups product images by their Printify variant color", () => {
+    const mapped = mapPrintifyProduct(
+      {
+        id: "shirt-with-color-images",
+        title: "Test Shirt",
+        visible: true,
+        options: [
+          {
+            name: "Color",
+            type: "color",
+            values: [
+              { id: 13, title: "Black" },
+              { id: 15, title: "White" },
+            ],
+          },
+          {
+            name: "Size",
+            type: "size",
+            values: [{ id: 874, title: "M" }],
+          },
+        ],
+        images: [
+          { src: "https://images.example.com/black-front.jpg", variant_ids: [1201] },
+          { src: "https://images.example.com/black-back.jpg", variant_ids: [1201] },
+          { src: "https://images.example.com/white-front.jpg", variant_ids: [1202] },
+        ],
+        variants: [
+          { id: 1201, price: 2500, options: { color: "13", size: "874" } },
+          { id: 1202, price: 2500, options: { color: "15", size: "874" } },
+        ],
+      },
+      "USD",
+    );
+
+    expect(mapped.document.variantImages).toEqual({
+      Black: [
+        "https://images.example.com/black-front.jpg",
+        "https://images.example.com/black-back.jpg",
+      ],
+      White: ["https://images.example.com/white-front.jpg"],
+    });
+  });
+
   it("does not expose unresolved numeric option IDs as customer-facing labels", () => {
     const mapped = mapPrintifyProduct(
       {

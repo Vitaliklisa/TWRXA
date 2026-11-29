@@ -15,6 +15,7 @@ class StoreProduct {
     required this.artColor,
     required this.icon,
     this.images = const [],
+    this.variantImages = const {},
     this.printifyVariants = const {},
     this.printifyVariantPrices = const {},
     this.variantMatrix = const [],
@@ -34,6 +35,7 @@ class StoreProduct {
   final Color artColor;
   final IconData icon;
   final List<String> images;
+  final Map<String, List<String>> variantImages;
   final Map<String, int> printifyVariants;
   final Map<String, int> printifyVariantPrices;
   final List<StoreProductVariant> variantMatrix;
@@ -165,6 +167,18 @@ class StoreProduct {
   int unitAmountFor(String? variant) =>
       printifyVariantPrices[variant ?? 'default'] ?? price;
 
+  List<String> imagesForColor(String? color) {
+    if (color == null || color.trim().isEmpty) return images;
+    final normalizedColor = color.trim().toLowerCase();
+    for (final entry in variantImages.entries) {
+      if (entry.key.trim().toLowerCase() == normalizedColor &&
+          entry.value.isNotEmpty) {
+        return entry.value;
+      }
+    }
+    return images;
+  }
+
   factory StoreProduct.fromSnapshot(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
@@ -215,6 +229,7 @@ class StoreProduct {
       variants,
     );
     final images = _readImages(data['images']);
+    final variantImages = _readVariantImages(data['variantImages']);
 
     return StoreProduct(
       id: snapshot.id,
@@ -236,6 +251,7 @@ class StoreProduct {
       artColor: _colorForCategory(category),
       icon: _iconForCategory(category),
       images: images,
+      variantImages: variantImages,
       printifyVariants: variants,
       printifyVariantPrices: variantPrices,
       variantMatrix: variantMatrix,
@@ -349,6 +365,30 @@ List<String> _readImages(Object? value) {
     if (Uri.tryParse(image)?.scheme == 'https') images.add(image);
   }
   return List<String>.unmodifiable(images);
+}
+
+Map<String, List<String>> _readVariantImages(Object? value) {
+  if (value == null) return const {};
+  if (value is! Map) {
+    throw const FormatException('Product variant images must be a map.');
+  }
+  final result = <String, List<String>>{};
+  for (final entry in value.entries) {
+    final color = entry.key;
+    final rawImages = entry.value;
+    if (color is! String || rawImages is! List) {
+      throw const FormatException(
+        'Product variant images contain an invalid entry.',
+      );
+    }
+    final images = rawImages
+        .whereType<String>()
+        .where((image) => Uri.tryParse(image)?.scheme == 'https')
+        .toSet()
+        .toList(growable: false);
+    if (images.isNotEmpty) result[color] = List<String>.unmodifiable(images);
+  }
+  return Map<String, List<String>>.unmodifiable(result);
 }
 
 List<StoreProductVariant> _readVariantMatrix(Object? value) {

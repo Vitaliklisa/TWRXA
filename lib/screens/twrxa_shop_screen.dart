@@ -11,6 +11,7 @@ import '../core/store_product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/store_products_provider.dart';
 import '../services/checkout_service.dart';
+import '../widgets/twrxa_header.dart';
 
 const _acid = Color(0xFF39FF14);
 const _pink = Color(0xFFFF2D95);
@@ -791,21 +792,15 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _AnnouncementHeaderDelegate(
-                    child: Container(
-                      width: double.infinity,
-                      color: _black,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _announcement(),
-                          _header(
-                            horizontal: horizontal,
-                            wide: width > 720,
-                            compact: width < 430,
-                            bagLabel: bagLabel,
-                          ),
-                        ],
-                      ),
+                    child: TwrxaHeader(
+                      bagLabel: bagLabel,
+                      onBag: _showBag,
+                      onNewDrop: _scrollToCollection,
+                      onApparel: () => _selectCategory('APPAREL'),
+                      onAccessories: () => _selectCategory('ACCESSORIES'),
+                      onMenu: () => Scaffold.of(context).openDrawer(),
+                      onSearch: () =>
+                          setState(() => _searchOpen = !_searchOpen),
                     ),
                   ),
                 ),

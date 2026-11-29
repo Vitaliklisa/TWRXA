@@ -11,6 +11,7 @@ import '../core/routes.dart';
 import '../core/store_product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/store_products_provider.dart';
+import '../widgets/twrxa_header.dart';
 
 const _background = Color(0xFF080B09);
 const _panel = Color(0xFF111613);
@@ -87,9 +88,20 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     super.dispose();
   }
 
+  void _showBag() {
+    Navigator.of(context).pushNamed(Routes.home);
+  }
+
   @override
   Widget build(BuildContext context) {
     final firestore = ref.watch(storeProductsFirestoreProvider);
+    final cartState = ref.watch(cartProvider);
+    final cart = cartState.value;
+    final bagLabel = cartState.hasError
+        ? 'BAG !'
+        : cart == null
+            ? 'BAG …'
+            : 'BAG ${cart.itemCount}';
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(
@@ -97,38 +109,14 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         bottom: false,
         child: Column(
           children: [
-            Container(
-              height: 34,
-              width: double.infinity,
-              color: _accent,
-              alignment: Alignment.center,
-              child: const Text(
-                'TWRXA SUPPLY — THE NEW DROP IS LIVE',
-                style: TextStyle(
-                  color: _background,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.7,
-                ),
-              ),
-            ),
-            AppBar(
-              backgroundColor: _background,
-              automaticallyImplyLeading: false,
-              title: const Text(
-                'TWRXA',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
-                ),
-              ),
-              actions: [
-                IconButton(
-                  tooltip: 'Back to shop',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
+            TwrxaHeader(
+              bagLabel: bagLabel,
+              onBag: _showBag,
+              onNewDrop: () => Navigator.of(context).pushNamed(Routes.home),
+              onApparel: () => Navigator.of(context).pushNamed(Routes.home),
+              onAccessories: () => Navigator.of(context).pushNamed(Routes.home),
+              onSearch: () => Navigator.of(context).pushNamed(Routes.home),
+              onClose: () => Navigator.of(context).pop(),
             ),
             Expanded(
               child: widget.productId.isEmpty
@@ -183,8 +171,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
+        final activeImages = product.imagesForColor(_resolvedColor(product));
         final gallery = _gallery(
           product,
+          activeImages,
           height: wide ? 560 : (constraints.maxWidth * 1.05).clamp(300, 540),
         );
         final information = _productInformation(product);
@@ -224,8 +214,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     );
   }
 
-  Widget _gallery(StoreProduct product, {required double height}) {
-    if (product.images.isEmpty) {
+  Widget _gallery(
+    StoreProduct product,
+    List<String> activeImages, {
+    required double height,
+  }) {
+    if (activeImages.isEmpty) {
       return Container(
         height: height,
         decoration: BoxDecoration(
@@ -243,11 +237,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           borderRadius: BorderRadius.circular(20),
           child: CarouselSlider.builder(
             key: const ValueKey('product-image-gallery'),
-            itemCount: product.images.length,
+            itemCount: activeImages.length,
             itemBuilder: (context, index, realIndex) => SizedBox(
               width: double.infinity,
               child: Image.network(
-                product.images[index],
+                activeImages[index],
                 fit: BoxFit.cover,
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
@@ -267,22 +261,23 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
             options: CarouselOptions(
               height: height,
               viewportFraction: 1,
+              initialPage: _activeImage,
               enableInfiniteScroll: false,
               onPageChanged: (index, reason) =>
                   setState(() => _activeImage = index),
             ),
           ),
         ),
-        if (product.images.length > 1) ...[
+        if (activeImages.length > 1) ...[
           const SizedBox(height: 12),
           AnimatedSmoothIndicator(
-            activeIndex: product.images.length > 1
-                ? ((_activeImage.clamp(0, product.images.length - 1) *
+            activeIndex: activeImages.length > 1
+                ? ((_activeImage.clamp(0, activeImages.length - 1) *
                         6 /
-                        (product.images.length - 1))
+                        (activeImages.length - 1))
                     .round())
                 : 0,
-            count: product.images.length > 7 ? 7 : product.images.length,
+            count: activeImages.length > 7 ? 7 : activeImages.length,
             effect: const ExpandingDotsEffect(
               activeDotColor: _accent,
               dotColor: Color(0xFF546057),
@@ -512,33 +507,35 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ],
         ),
         const SizedBox(height: 18),
-        SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: FilledButton(
-            key: const ValueKey('product-add-to-cart'),
-            onPressed: !purchasable || _addingToCart || !_quantityInputValid
-                ? null
-                : () => _addToCart(product, variant, selectedMatrixVariant),
-            style: FilledButton.styleFrom(
-              backgroundColor: _accent,
-              foregroundColor: _background,
-              disabledBackgroundColor: const Color(0xFF39423C),
-              textStyle: const TextStyle(
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.2,
+        _HoverScale(
+          child: SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: FilledButton(
+              key: const ValueKey('product-add-to-cart'),
+              onPressed: !purchasable || _addingToCart || !_quantityInputValid
+                  ? null
+                  : () => _addToCart(product, variant, selectedMatrixVariant),
+              style: FilledButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: _background,
+                disabledBackgroundColor: const Color(0xFF39423C),
+                textStyle: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                ),
               ),
+              child: _addingToCart
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: _background,
+                      ),
+                    )
+                  : Text(purchasable ? 'ADD TO CART' : 'CURRENTLY UNAVAILABLE'),
             ),
-            child: _addingToCart
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: _background,
-                    ),
-                  )
-                : Text(purchasable ? 'ADD TO CART' : 'CURRENTLY UNAVAILABLE'),
           ),
         ),
         const SizedBox(height: 14),
@@ -570,50 +567,53 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }) {
     final selected = _resolvedColor(product) == color;
     final swatch = _swatchColor(color);
-    return Semantics(
-      label: 'Color: $color',
-      button: enabled,
-      selected: selected,
-      child: InkWell(
-        key: ValueKey('product-color-$color'),
-        onTap: enabled ? () => _selectColor(product, color) : null,
-        customBorder: const CircleBorder(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 44,
-          height: 44,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? _accent : _line,
-              width: selected ? 2 : 1,
-            ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: _accent.withValues(alpha: 0.38),
-                      blurRadius: 9,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : const [],
-          ),
-          child: DecoratedBox(
+    return _HoverScale(
+      scale: 1.08,
+      child: Semantics(
+        label: 'Color: $color',
+        button: enabled,
+        selected: selected,
+        child: InkWell(
+          key: ValueKey('product-color-$color'),
+          onTap: enabled ? () => _selectColor(product, color) : null,
+          customBorder: const CircleBorder(),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 44,
+            height: 44,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: swatch,
               shape: BoxShape.circle,
-              border: Border.all(color: _line.withValues(alpha: 0.7)),
+              border: Border.all(
+                color: selected ? _accent : _line,
+                width: selected ? 2 : 1,
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: _accent.withValues(alpha: 0.38),
+                        blurRadius: 9,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : const [],
             ),
-            child: selected
-                ? Icon(
-                    Icons.check_rounded,
-                    size: 16,
-                    color: swatch.computeLuminance() > 0.55
-                        ? Colors.black
-                        : Colors.white,
-                  )
-                : null,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: swatch,
+                shape: BoxShape.circle,
+                border: Border.all(color: _line.withValues(alpha: 0.7)),
+              ),
+              child: selected
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 16,
+                      color: swatch.computeLuminance() > 0.55
+                          ? Colors.black
+                          : Colors.white,
+                    )
+                  : null,
+            ),
           ),
         ),
       ),
@@ -625,27 +625,30 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     required bool selected,
     required VoidCallback? onPressed,
   }) =>
-      SizedBox(
-        width: 52,
-        height: 42,
-        child: OutlinedButton(
-          key: ValueKey('product-size-$size'),
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            padding: EdgeInsets.zero,
-            minimumSize: Size.zero,
-            side: BorderSide(
-              color: selected ? Colors.white : _line,
-              width: selected ? 2 : 1,
+      _HoverScale(
+        scale: 1.04,
+        child: SizedBox(
+          width: 52,
+          height: 42,
+          child: OutlinedButton(
+            key: ValueKey('product-size-$size'),
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              side: BorderSide(
+                color: selected ? Colors.white : _line,
+                width: selected ? 2 : 1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(4),
+              ),
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(4),
+            child: Text(
+              size,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-          ),
-          child: Text(
-            size,
-            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
       );
@@ -653,6 +656,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   void _selectColor(StoreProduct product, String color) {
     setState(() {
       _selectedColor = color;
+      _activeImage = 0;
       final sizes = product.sizeOptionsForColor(color);
       if (!sizes.contains(_selectedSize)) {
         _selectedSize = sizes.contains('M')
@@ -1039,6 +1043,50 @@ class _CareInstruction extends StatelessWidget {
           ],
         ),
       );
+}
+
+class _HoverScale extends StatefulWidget {
+  const _HoverScale({required this.child, this.scale = 1.025});
+
+  final Widget child;
+  final double scale;
+
+  @override
+  State<_HoverScale> createState() => _HoverScaleState();
+}
+
+class _HoverScaleState extends State<_HoverScale> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      cursor: SystemMouseCursors.click,
+      child: AnimatedScale(
+        scale: _hovered ? widget.scale : 1,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: _hovered
+                ? [
+                    BoxShadow(
+                      color: _accent.withValues(alpha: 0.16),
+                      blurRadius: 18,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
 }
 
 class _ProductStateMessage extends StatelessWidget {

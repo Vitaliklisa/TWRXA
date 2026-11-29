@@ -174,6 +174,8 @@ void main() {
     await tester.tap(find.text('CLOSE'));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const ValueKey('product-size-M')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('product-size-M')));
     await tester.pumpAndSettle();
     expect(find.text('\$28.00'), findsOneWidget);
