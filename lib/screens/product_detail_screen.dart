@@ -24,11 +24,21 @@ Color _swatchColor(String name) {
   if (hex != null) {
     return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
   }
+  if (normalized.contains('antique cherry') ||
+      normalized.contains('cherry red')) {
+    return const Color(0xFFA51C30);
+  }
+  if (normalized.contains('charcoal')) {
+    return const Color(0xFF36454F);
+  }
+  if (normalized.contains('heather green')) {
+    return const Color(0xFF6B8E23);
+  }
+  if (normalized.contains('black')) {
+    return const Color(0xFF000000);
+  }
   if (normalized.contains('white') || normalized.contains('cream')) {
     return const Color(0xFFF8F7F2);
-  }
-  if (normalized.contains('black') || normalized.contains('charcoal')) {
-    return const Color(0xFF171917);
   }
   if (normalized.contains('navy')) return const Color(0xFF192A4A);
   if (normalized.contains('blue')) return const Color(0xFF3887C7);
@@ -82,79 +92,90 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     final firestore = ref.watch(storeProductsFirestoreProvider);
     return Scaffold(
       backgroundColor: _background,
-      appBar: AppBar(
-        backgroundColor: _background,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(34),
-          child: Container(
-            height: 34,
-            width: double.infinity,
-            color: _accent,
-            alignment: Alignment.center,
-            child: const Text(
-              'TWRXA SUPPLY — THE NEW DROP IS LIVE',
-              style: TextStyle(
-                color: _background,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.7,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Column(
+          children: [
+            Container(
+              height: 34,
+              width: double.infinity,
+              color: _accent,
+              alignment: Alignment.center,
+              child: const Text(
+                'TWRXA SUPPLY — THE NEW DROP IS LIVE',
+                style: TextStyle(
+                  color: _background,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.7,
+                ),
               ),
             ),
-          ),
-        ),
-        title: const Text(
-          'TWRXA',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Back to shop',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ],
-      ),
-      body: widget.productId.isEmpty
-          ? const _ProductStateMessage(
-              message: 'This product link is missing its product ID.',
-            )
-          : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-              stream: firestore
-                  .collection('products')
-                  .doc(widget.productId)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const _ProductStateMessage(
-                    message: 'Could not load this product. Please try again.',
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: _accent),
-                  );
-                }
-                if (!snapshot.data!.exists) {
-                  return const _ProductStateMessage(
-                    message: 'This product is no longer available.',
-                  );
-                }
-
-                late final StoreProduct product;
-                try {
-                  product = StoreProduct.fromSnapshot(snapshot.data!);
-                } on FormatException catch (error) {
-                  debugPrint('[twrxa] Invalid product document: $error');
-                  return const _ProductStateMessage(
-                    message: 'This product has incomplete catalog information.',
-                  );
-                }
-                return _buildProduct(context, product);
-              },
+            AppBar(
+              backgroundColor: _background,
+              automaticallyImplyLeading: false,
+              title: const Text(
+                'TWRXA',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2,
+                ),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Back to shop',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
             ),
+            Expanded(
+              child: widget.productId.isEmpty
+                  ? const _ProductStateMessage(
+                      message: 'This product link is missing its product ID.',
+                    )
+                  : StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: firestore
+                          .collection('products')
+                          .doc(widget.productId)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return const _ProductStateMessage(
+                            message:
+                                'Could not load this product. Please try again.',
+                          );
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(color: _accent),
+                          );
+                        }
+                        if (!snapshot.data!.exists) {
+                          return const _ProductStateMessage(
+                            message: 'This product is no longer available.',
+                          );
+                        }
+
+                        late final StoreProduct product;
+                        try {
+                          product = StoreProduct.fromSnapshot(snapshot.data!);
+                        } on FormatException catch (error) {
+                          debugPrint(
+                              '[twrxa] Invalid product document: $error');
+                          return const _ProductStateMessage(
+                            message:
+                                'This product has incomplete catalog information.',
+                          );
+                        }
+                        return _buildProduct(context, product);
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -253,17 +274,22 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
         ),
         if (product.images.length > 1) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           AnimatedSmoothIndicator(
-            activeIndex: _activeImage.clamp(0, product.images.length - 1),
-            count: product.images.length,
+            activeIndex: product.images.length > 1
+                ? ((_activeImage.clamp(0, product.images.length - 1) *
+                        6 /
+                        (product.images.length - 1))
+                    .round())
+                : 0,
+            count: product.images.length > 7 ? 7 : product.images.length,
             effect: const ExpandingDotsEffect(
               activeDotColor: _accent,
               dotColor: Color(0xFF546057),
-              dotHeight: 7,
-              dotWidth: 7,
-              expansionFactor: 3,
-              spacing: 8,
+              dotHeight: 4,
+              dotWidth: 4,
+              expansionFactor: 1.5,
+              spacing: 5,
             ),
           ),
         ],
@@ -548,70 +574,46 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       label: 'Color: $color',
       button: enabled,
       selected: selected,
-      child: MergeSemantics(
-        child: InkWell(
-          key: ValueKey('product-color-$color'),
-          onTap: enabled ? () => _selectColor(product, color) : null,
-          borderRadius: BorderRadius.circular(28),
-          child: SizedBox(
-            width: 62,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 44,
-                  height: 44,
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected ? _accent : _line,
-                      width: selected ? 2 : 1,
-                    ),
-                    boxShadow: selected
-                        ? [
-                            BoxShadow(
-                              color: _accent.withValues(alpha: 0.38),
-                              blurRadius: 9,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : const [],
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: swatch,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _line.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    child: selected
-                        ? Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: swatch.computeLuminance() > 0.55
-                                ? Colors.black
-                                : Colors.white,
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  color,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: selected ? _accent : _muted,
-                    fontSize: 10,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                ),
-              ],
+      child: InkWell(
+        key: ValueKey('product-color-$color'),
+        onTap: enabled ? () => _selectColor(product, color) : null,
+        customBorder: const CircleBorder(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 44,
+          height: 44,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? _accent : _line,
+              width: selected ? 2 : 1,
             ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: _accent.withValues(alpha: 0.38),
+                      blurRadius: 9,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: swatch,
+              shape: BoxShape.circle,
+              border: Border.all(color: _line.withValues(alpha: 0.7)),
+            ),
+            child: selected
+                ? Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: swatch.computeLuminance() > 0.55
+                        ? Colors.black
+                        : Colors.white,
+                  )
+                : null,
           ),
         ),
       ),

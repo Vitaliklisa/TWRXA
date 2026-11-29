@@ -25,10 +25,10 @@ class _AnnouncementHeaderDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
 
   @override
-  double get minExtent => 34;
+  double get minExtent => 118;
 
   @override
-  double get maxExtent => 34;
+  double get maxExtent => 118;
 
   @override
   Widget build(
@@ -791,15 +791,18 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _AnnouncementHeaderDelegate(
-                    child: _announcement(),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: _header(
-                    horizontal: horizontal,
-                    wide: width > 720,
-                    compact: width < 430,
-                    bagLabel: bagLabel,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _announcement(),
+                        _header(
+                          horizontal: horizontal,
+                          wide: width > 720,
+                          compact: width < 430,
+                          bagLabel: bagLabel,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (_searchOpen)
