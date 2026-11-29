@@ -90,8 +90,8 @@ void main() {
       'currency': 'usd',
       'createdAt': Timestamp.fromDate(DateTime(2026, 8, 1)),
       'images': [
-        'https://images.example.com/front.jpg',
-        'https://images.example.com/back.jpg',
+        'https://images.example.com/default-front.jpg',
+        'https://images.example.com/default-back.jpg',
       ],
       'printifyVariants': {'S': 101, 'M': 102},
       'printifyVariantPrices': {'S': 2500, 'M': 2800},
@@ -216,6 +216,17 @@ void main() {
         'price': 2500,
         'currency': 'usd',
         'createdAt': Timestamp.fromDate(DateTime(2026, 8, 1)),
+        'images': ['https://images.example.com/default-front.jpg'],
+        'variantImages': {
+          'Black': [
+            'https://images.example.com/black-front.jpg',
+            'https://images.example.com/black-back.jpg',
+          ],
+          'White': [
+            'https://images.example.com/white-front.jpg',
+            'https://images.example.com/white-back.jpg',
+          ],
+        },
         'printifyVariants': {
           'Black / XS': 106,
           'Black / S': 101,
@@ -304,12 +315,24 @@ void main() {
       expect(find.byKey(const ValueKey('product-color-label')), findsOneWidget);
 
       expect(find.text('Color: Black'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/black-front.jpg',
+        )),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('product-color-Black')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-XS')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-M')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('product-color-White')));
       await tester.pumpAndSettle();
       expect(find.text('Color: White'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/white-front.jpg',
+        )),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('product-size-5XL')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('product-size-S')));
       await tester.pumpAndSettle();

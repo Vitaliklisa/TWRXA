@@ -1219,7 +1219,7 @@ class _TwrxaShopScreenState extends ConsumerState<TwrxaShopScreen> {
                 ),
                 Positioned(
                   top: 12,
-                  left: 18,
+                  left: 26,
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 5),

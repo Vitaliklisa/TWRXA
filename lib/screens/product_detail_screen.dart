@@ -232,15 +232,19 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     }
 
     return Column(
+      key: const ValueKey('product-image-gallery'),
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
           child: CarouselSlider.builder(
-            key: const ValueKey('product-image-gallery'),
+            key: ValueKey(
+              'product-carousel-${_resolvedColor(product) ?? 'default'}',
+            ),
             itemCount: activeImages.length,
             itemBuilder: (context, index, realIndex) => SizedBox(
               width: double.infinity,
               child: Image.network(
+                key: ValueKey('product-image-${activeImages[index]}'),
                 activeImages[index],
                 fit: BoxFit.cover,
                 loadingBuilder: (context, child, progress) {
@@ -575,7 +579,22 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         selected: selected,
         child: InkWell(
           key: ValueKey('product-color-$color'),
-          onTap: enabled ? () => _selectColor(product, color) : null,
+          onTap: enabled
+              ? () {
+                  setState(() {
+                    _selectedColor = color;
+                    _activeImage = 0;
+                    final sizes = product.sizeOptionsForColor(color);
+                    if (!sizes.contains(_selectedSize)) {
+                      _selectedSize = sizes.contains('M')
+                          ? 'M'
+                          : sizes.isEmpty
+                              ? null
+                              : sizes.first;
+                    }
+                  });
+                }
+              : null,
           customBorder: const CircleBorder(),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
@@ -652,21 +671,6 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           ),
         ),
       );
-
-  void _selectColor(StoreProduct product, String color) {
-    setState(() {
-      _selectedColor = color;
-      _activeImage = 0;
-      final sizes = product.sizeOptionsForColor(color);
-      if (!sizes.contains(_selectedSize)) {
-        _selectedSize = sizes.contains('M')
-            ? 'M'
-            : sizes.isEmpty
-                ? null
-                : sizes.first;
-      }
-    });
-  }
 
   Widget _recommendedProducts(StoreProduct product) {
     final catalog = ref.watch(storeProductsProvider);
