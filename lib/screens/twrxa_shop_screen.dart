@@ -1536,7 +1536,7 @@ class _ProductArtwork extends StatelessWidget {
             Positioned.fill(
               child: Image.network(
                 product.images.first,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) =>
                     const SizedBox.shrink(),
               ),
