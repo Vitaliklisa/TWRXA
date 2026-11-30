@@ -18,6 +18,8 @@ const _panel = Color(0xFF111613);
 const _accent = Color(0xFF39FF14);
 const _muted = Color(0xFF9BA69E);
 const _line = Color(0xFF28312B);
+const _recommendedCardWidth = 188.0;
+const _recommendedCardSpacing = 14.0;
 
 Color _swatchColor(String name) {
   final normalized = name.trim().toLowerCase();
@@ -76,7 +78,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   String? _selectedVariant;
   String? _selectedColor;
   String? _selectedSize;
-  final PageController _galleryPageController = PageController();
+  PageController? _galleryPageController;
   final ScrollController _recommendedScrollController = ScrollController();
   int _quantity = 1;
   int _activeImage = 0;
@@ -94,7 +96,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
   @override
   void dispose() {
-    _galleryPageController.dispose();
+    _galleryPageController?.dispose();
     _recommendedScrollController
       ..removeListener(_syncRecommendedScrollButtons)
       ..dispose();
@@ -119,7 +121,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   void _scrollRecommendedProducts(bool forward) {
     if (!_recommendedScrollController.hasClients) return;
     final position = _recommendedScrollController.position;
-    final distance = position.viewportDimension * 0.8;
+    const distance = _recommendedCardWidth + _recommendedCardSpacing;
     final target = (position.pixels + (forward ? distance : -distance))
         .clamp(0.0, position.maxScrollExtent)
         .toDouble();
@@ -130,30 +132,70 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     );
   }
 
-  void _resetGalleryToColor(String color, StoreProduct product) {
-    setState(() {
-      _selectedColor = color;
-      _activeImage = 0;
-      final sizes = product.sizeOptionsForColor(color);
-      if (!sizes.contains(_selectedSize)) {
-        _selectedSize = sizes.contains('M')
+  List<String> _galleryImagesForSelection(
+    StoreProduct product, {
+    required String? color,
+    required String? size,
+  }) {
+    final variantId = product.printifyVariantIdForColor(color, size: size);
+    final variantImages = product.imagesForVariantId(variantId);
+    return variantImages.isNotEmpty
+        ? variantImages
+        : product.imagesForColor(color);
+  }
+
+  void _selectColor(String color, StoreProduct product) {
+    final sizes = product.sizeOptionsForColor(color);
+    final size = sizes.contains(_selectedSize)
+        ? _selectedSize
+        : sizes.contains('M')
             ? 'M'
             : sizes.isEmpty
                 ? null
                 : sizes.first;
-      }
+    _selectGalleryVariant(product, color: color, size: size);
+  }
+
+  void _selectSize(String size, StoreProduct product) {
+    _selectGalleryVariant(
+      product,
+      color: _resolvedColor(product),
+      size: size,
+    );
+  }
+
+  void _selectGalleryVariant(
+    StoreProduct product, {
+    required String? color,
+    required String? size,
+  }) {
+    final activeImages = _galleryImagesForSelection(
+      product,
+      color: color,
+      size: size,
+    );
+    final variantId = product.printifyVariantIdForColor(color, size: size);
+    final targetImage = product.frontImageIndexForVariantId(
+          variantId,
+          sourceImages: activeImages,
+        ) ??
+        0;
+
+    setState(() {
+      _selectedColor = color;
+      _selectedSize = size;
+      _activeImage = targetImage;
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_galleryPageController.hasClients) return;
-      final colorImages = product.imagesForColor(color);
-      if (colorImages.isNotEmpty) {
-        _galleryPageController.animateToPage(
-          0,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeInOutCubic,
-        );
-      }
+      final controller = _galleryPageController;
+      if (!mounted || controller == null || !controller.hasClients) return;
+      if (activeImages.isEmpty) return;
+      controller.animateToPage(
+        targetImage,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeInOutCubic,
+      );
     });
   }
 
@@ -240,7 +282,22 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
-        final activeImages = product.imagesForColor(_resolvedColor(product));
+        final color = _resolvedColor(product);
+        final size = _resolvedSize(product);
+        final activeImages = _galleryImagesForSelection(
+          product,
+          color: color,
+          size: size,
+        );
+        final initialImage = product.frontImageIndexForVariantId(
+              product.printifyVariantIdForColor(color, size: size),
+              sourceImages: activeImages,
+            ) ??
+            0;
+        if (_galleryPageController == null) {
+          _galleryPageController = PageController(initialPage: initialImage);
+          _activeImage = initialImage;
+        }
         final gallery = _gallery(
           product,
           activeImages,
@@ -314,7 +371,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 height: height,
                 child: PageView.builder(
                   key: const ValueKey('product-carousel'),
-                  controller: _galleryPageController,
+                  controller: _galleryPageController!,
                   itemCount: activeImages.length,
                   onPageChanged: (index) =>
                       setState(() => _activeImage = index),
@@ -360,7 +417,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     tooltip: 'Previous product image',
                     icon: Icons.chevron_left_rounded,
                     onPressed: _activeImage > 0
-                        ? () => _galleryPageController.previousPage(
+                        ? () => _galleryPageController!.previousPage(
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeInOutCubic,
                             )
@@ -374,7 +431,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     tooltip: 'Next product image',
                     icon: Icons.chevron_right_rounded,
                     onPressed: _activeImage < activeImages.length - 1
-                        ? () => _galleryPageController.nextPage(
+                        ? () => _galleryPageController!.nextPage(
                               duration: const Duration(milliseconds: 280),
                               curve: Curves.easeInOutCubic,
                             )
@@ -532,9 +589,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   _sizeOptionButton(
                     size,
                     selected: _resolvedSize(product) == size,
-                    onPressed: purchasable
-                        ? () => setState(() => _selectedSize = size)
-                        : null,
+                    onPressed:
+                        purchasable ? () => _selectSize(size, product) : null,
                   ),
               ],
             ),
@@ -745,7 +801,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
         selected: selected,
         child: InkWell(
           key: ValueKey('product-color-$color'),
-          onTap: enabled ? () => _resetGalleryToColor(color, product) : null,
+          onTap: enabled ? () => _selectColor(color, product) : null,
           customBorder: const CircleBorder(),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
@@ -1285,12 +1341,13 @@ class _RecommendedProductsCarousel extends StatelessWidget {
                           key: const ValueKey('recommended-products-list'),
                           controller: controller,
                           scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
                           physics: const BouncingScrollPhysics(
                             parent: AlwaysScrollableScrollPhysics(),
                           ),
                           itemCount: products.length,
                           separatorBuilder: (_, __) =>
-                              const SizedBox(width: 14),
+                              const SizedBox(width: _recommendedCardSpacing),
                           itemBuilder: (context, index) {
                             final product = products[index];
                             return _RecommendedProductCard(
@@ -1367,7 +1424,7 @@ class _RecommendedProductCardState extends State<_RecommendedProductCard> {
     final showingHoverImage = _hovered && hasHoverImage;
 
     return SizedBox(
-      width: 188,
+      width: _recommendedCardWidth,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),

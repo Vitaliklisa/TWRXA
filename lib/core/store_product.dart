@@ -179,6 +179,66 @@ class StoreProduct {
     return images;
   }
 
+  int? printifyVariantIdForColor(String? color, {String? size}) {
+    if (color == null || color.trim().isEmpty) return null;
+    final normalizedColor = color.trim().toLowerCase();
+    final normalizedSize = size?.trim().toLowerCase();
+
+    int? colorVariantId;
+    for (final variant in variantMatrix) {
+      if (variant.color?.trim().toLowerCase() != normalizedColor) continue;
+      colorVariantId ??= variant.printifyVariantId;
+      if (normalizedSize == null ||
+          variant.size?.trim().toLowerCase() == normalizedSize) {
+        return variant.printifyVariantId;
+      }
+    }
+
+    int? mapVariantId;
+    for (final entry in printifyVariants.entries) {
+      final separator = entry.key.lastIndexOf('/');
+      final variantColor = separator < 0
+          ? entry.key.trim()
+          : entry.key.substring(0, separator).trim();
+      final variantSize =
+          separator < 0 ? null : entry.key.substring(separator + 1).trim();
+      if (variantColor.toLowerCase() != normalizedColor) continue;
+      if (normalizedSize != null &&
+          variantSize?.toLowerCase() == normalizedSize) {
+        return entry.value;
+      }
+      mapVariantId ??= entry.value;
+    }
+    return colorVariantId ?? mapVariantId;
+  }
+
+  List<String> imagesForVariantId(int? variantId) {
+    if (variantId == null) return const [];
+    final id = variantId.toString();
+    return images
+        .where(
+            (image) => Uri.tryParse(image)?.pathSegments.contains(id) == true)
+        .toList(growable: false);
+  }
+
+  int? frontImageIndexForVariantId(
+    int? variantId, {
+    required List<String> sourceImages,
+  }) {
+    if (variantId == null) return null;
+    final id = variantId.toString();
+    for (var index = 0; index < sourceImages.length; index++) {
+      final image = sourceImages[index];
+      final uri = Uri.tryParse(image);
+      final hasVariantId = uri?.pathSegments.contains(id) == true;
+      final isFrontImage =
+          uri?.queryParameters['camera_label']?.toLowerCase() == 'front' ||
+              image.contains('camera_label=front');
+      if (hasVariantId && isFrontImage) return index;
+    }
+    return null;
+  }
+
   factory StoreProduct.fromSnapshot(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {

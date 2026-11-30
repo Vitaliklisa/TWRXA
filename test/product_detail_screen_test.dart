@@ -73,6 +73,39 @@ void main() {
     expect(product.variantKeys, isEmpty);
   });
 
+  test('Printify mockup images resolve from the selected variant ID', () async {
+    final firestore = FakeFirebaseFirestore();
+    await firestore.collection('products').doc('mockup-variant').set({
+      'active': true,
+      'name': 'Mockup Variant Tee',
+      'category': 'T-SHIRTS',
+      'price': 2500,
+      'currency': 'usd',
+      'createdAt': Timestamp.fromDate(DateTime(2026, 8, 1)),
+      'images': [
+        'https://images.example.com/mockup/tee/38192/back.png?camera_label=back',
+        'https://images.example.com/mockup/tee/38192/front.png?camera_label=front',
+        'https://images.example.com/mockup/tee/38193/front.png?camera_label=front',
+      ],
+      'printifyVariants': {'Black / L': 38192},
+    });
+
+    final product = StoreProduct.fromSnapshot(
+      await firestore.collection('products').doc('mockup-variant').get(),
+    );
+
+    final variantId = product.printifyVariantIdForColor('Black', size: 'L');
+    final variantImages = product.imagesForVariantId(variantId);
+    expect(variantId, 38192);
+    expect(
+      product.frontImageIndexForVariantId(
+        variantId,
+        sourceImages: variantImages,
+      ),
+      1,
+    );
+  });
+
   testWidgets(
       'a malformed product does not prevent a valid Firestore product from loading',
       (tester) async {
@@ -185,6 +218,7 @@ void main() {
     final recommendedList = find.byKey(
       const ValueKey('recommended-products-list'),
     );
+    expect(tester.widget<ListView>(recommendedList).clipBehavior, Clip.none);
     final recommendedScrollable = tester.state<ScrollableState>(
       find.descendant(
         of: recommendedList,
@@ -198,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       recommendedScrollable.position.pixels,
-      greaterThan(startingOffset),
+      closeTo(startingOffset + 202, 0.1),
     );
     await tester.tap(
       find.byKey(const ValueKey('recommended-carousel-previous')),
@@ -279,6 +313,41 @@ void main() {
     expect(item['variant'], 'M');
     expect(item['unitAmount'], 2800);
     expect(item['quantity'], 2);
+
+    tester.view.physicalSize = const Size(600, 800);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(recommendedList);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('recommended-carousel-next')),
+      findsNothing,
+    );
+    final mobileRecommendedScrollable = tester.state<ScrollableState>(
+      find.descendant(
+        of: recommendedList,
+        matching: find.byType(Scrollable),
+      ),
+    );
+    final mobileStartingOffset = mobileRecommendedScrollable.position.pixels;
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        position: tester.getCenter(recommendedList),
+        scrollDelta: const Offset(0, 120),
+        kind: PointerDeviceKind.mouse,
+      ),
+    );
+    await tester.pump();
+    expect(
+      mobileRecommendedScrollable.position.pixels,
+      greaterThan(mobileStartingOffset),
+    );
+    final wheelScrolledOffset = mobileRecommendedScrollable.position.pixels;
+    await tester.drag(recommendedList, const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    expect(
+      mobileRecommendedScrollable.position.pixels,
+      greaterThan(wheelScrolledOffset),
+    );
   });
 
   testWidgets(
@@ -298,17 +367,19 @@ void main() {
         'price': 2500,
         'currency': 'usd',
         'createdAt': Timestamp.fromDate(DateTime(2026, 8, 1)),
-        'images': ['https://images.example.com/default-front.jpg'],
-        'variantImages': {
-          'Black': [
-            'https://images.example.com/black-front.jpg',
-            'https://images.example.com/black-back.jpg',
-          ],
-          'White': [
-            'https://images.example.com/white-front.jpg',
-            'https://images.example.com/white-back.jpg',
-          ],
-        },
+        'images': [
+          'https://images.example.com/mockup/tee/101/black-xs-front.png?camera_label=front',
+          'https://images.example.com/mockup/tee/102/black-m-side.png?camera_label=side',
+          'https://images.example.com/mockup/tee/102/black-m-front.png?camera_label=front',
+          'https://images.example.com/mockup/tee/102/black-m-back.png?camera_label=back',
+          'https://images.example.com/mockup/tee/103/white-s-side.png?camera_label=side',
+          'https://images.example.com/mockup/tee/103/white-s-front.png?camera_label=front',
+          'https://images.example.com/mockup/tee/103/white-s-back.png?camera_label=back',
+          'https://images.example.com/mockup/tee/104/white-m-side.png?camera_label=side',
+          'https://images.example.com/mockup/tee/104/white-m-front.png?camera_label=front',
+          'https://images.example.com/mockup/tee/104/white-m-back.png?camera_label=back',
+          'https://images.example.com/mockup/tee/105/white-5xl-front.png?camera_label=front',
+        ],
         'printifyVariants': {
           'Black / XS': 106,
           'Black / S': 101,
@@ -399,7 +470,7 @@ void main() {
       expect(find.text('Color: Black'), findsOneWidget);
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/black-front.jpg',
+          'product-image-https://images.example.com/mockup/tee/102/black-m-front.png?camera_label=front',
         )),
         findsOneWidget,
       );
@@ -412,7 +483,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/black-back.jpg',
+          'product-image-https://images.example.com/mockup/tee/102/black-m-back.png?camera_label=back',
         )),
         findsOneWidget,
       );
@@ -424,7 +495,7 @@ void main() {
       expect(find.text('Color: White'), findsOneWidget);
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/white-front.jpg',
+          'product-image-https://images.example.com/mockup/tee/104/white-m-front.png?camera_label=front',
         )),
         findsOneWidget,
       );
@@ -432,7 +503,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/white-back.jpg',
+          'product-image-https://images.example.com/mockup/tee/104/white-m-back.png?camera_label=back',
         )),
         findsOneWidget,
       );
@@ -440,7 +511,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/white-front.jpg',
+          'product-image-https://images.example.com/mockup/tee/104/white-m-front.png?camera_label=front',
         )),
         findsOneWidget,
       );
@@ -448,6 +519,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('product-size-S')));
       await tester.pumpAndSettle();
       expect(find.text('\$25.00'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/mockup/tee/103/white-s-front.png?camera_label=front',
+        )),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const ValueKey('product-add-to-cart')));
       await tester.pumpAndSettle();
