@@ -212,6 +212,30 @@ class StoreProduct {
     return colorVariantId ?? mapVariantId;
   }
 
+  List<int> printifyVariantIdsForColor(String? color) {
+    if (color == null || color.trim().isEmpty) return const [];
+    final normalizedColor = color.trim().toLowerCase();
+    final variantIds = <int>{};
+
+    for (final variant in variantMatrix) {
+      if (variant.color?.trim().toLowerCase() == normalizedColor) {
+        variantIds.add(variant.printifyVariantId);
+      }
+    }
+
+    for (final entry in printifyVariants.entries) {
+      final separator = entry.key.lastIndexOf('/');
+      final variantColor = separator < 0
+          ? entry.key.trim()
+          : entry.key.substring(0, separator).trim();
+      if (variantColor.toLowerCase() == normalizedColor) {
+        variantIds.add(entry.value);
+      }
+    }
+
+    return List<int>.unmodifiable(variantIds);
+  }
+
   List<String> imagesForVariantId(int? variantId) {
     if (variantId == null) return const [];
     final id = variantId.toString();

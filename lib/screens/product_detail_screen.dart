@@ -137,11 +137,48 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     required String? color,
     required String? size,
   }) {
-    final variantId = product.printifyVariantIdForColor(color, size: size);
-    final variantImages = product.imagesForVariantId(variantId);
-    return variantImages.isNotEmpty
-        ? variantImages
-        : product.imagesForColor(color);
+    for (final variantId in _variantIdsForSelection(product, color, size)) {
+      final variantImages = product.imagesForVariantId(variantId);
+      if (product.frontImageIndexForVariantId(
+            variantId,
+            sourceImages: variantImages,
+          ) !=
+          null) {
+        return variantImages;
+      }
+    }
+    return product.imagesForColor(color);
+  }
+
+  List<int> _variantIdsForSelection(
+    StoreProduct product,
+    String? color,
+    String? size,
+  ) {
+    final variantIds = <int>[];
+    final selectedVariantId =
+        product.printifyVariantIdForColor(color, size: size);
+    if (selectedVariantId != null) variantIds.add(selectedVariantId);
+    for (final variantId in product.printifyVariantIdsForColor(color)) {
+      if (!variantIds.contains(variantId)) variantIds.add(variantId);
+    }
+    return variantIds;
+  }
+
+  int _getTargetImageIndex(
+    StoreProduct product, {
+    required String? color,
+    required String? size,
+    required List<String> images,
+  }) {
+    for (final variantId in _variantIdsForSelection(product, color, size)) {
+      final index = product.frontImageIndexForVariantId(
+        variantId,
+        sourceImages: images,
+      );
+      if (index != null) return index;
+    }
+    return 0;
   }
 
   void _selectColor(String color, StoreProduct product) {
@@ -174,12 +211,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       color: color,
       size: size,
     );
-    final variantId = product.printifyVariantIdForColor(color, size: size);
-    final targetImage = product.frontImageIndexForVariantId(
-          variantId,
-          sourceImages: activeImages,
-        ) ??
-        0;
+    final targetImage = _getTargetImageIndex(
+      product,
+      color: color,
+      size: size,
+      images: activeImages,
+    );
 
     setState(() {
       _selectedColor = color;
@@ -289,11 +326,12 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           color: color,
           size: size,
         );
-        final initialImage = product.frontImageIndexForVariantId(
-              product.printifyVariantIdForColor(color, size: size),
-              sourceImages: activeImages,
-            ) ??
-            0;
+        final initialImage = _getTargetImageIndex(
+          product,
+          color: color,
+          size: size,
+          images: activeImages,
+        );
         if (_galleryPageController == null) {
           _galleryPageController = PageController(initialPage: initialImage);
           _activeImage = initialImage;
@@ -1325,22 +1363,16 @@ class _RecommendedProductsCarousel extends StatelessWidget {
                               !controller.hasClients) {
                             return;
                           }
-                          final position = controller.position;
-                          if (!position.hasContentDimensions) return;
                           final delta = event.scrollDelta.dy != 0
                               ? event.scrollDelta.dy
                               : event.scrollDelta.dx;
-                          if (delta == 0) return;
-                          controller.jumpTo(
-                            (position.pixels + delta)
-                                .clamp(0.0, position.maxScrollExtent)
-                                .toDouble(),
-                          );
+                          if (delta != 0) onScroll(delta > 0);
                         },
                         child: ListView.separated(
                           key: const ValueKey('recommended-products-list'),
                           controller: controller,
                           scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
                           clipBehavior: Clip.none,
                           physics: const BouncingScrollPhysics(
                             parent: AlwaysScrollableScrollPhysics(),

@@ -336,10 +336,10 @@ void main() {
         kind: PointerDeviceKind.mouse,
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       mobileRecommendedScrollable.position.pixels,
-      greaterThan(mobileStartingOffset),
+      closeTo(mobileStartingOffset + 202, 0.1),
     );
     final wheelScrolledOffset = mobileRecommendedScrollable.position.pixels;
     await tester.drag(recommendedList, const Offset(-120, 0));
@@ -368,16 +368,12 @@ void main() {
         'currency': 'usd',
         'createdAt': Timestamp.fromDate(DateTime(2026, 8, 1)),
         'images': [
-          'https://images.example.com/mockup/tee/101/black-xs-front.png?camera_label=front',
           'https://images.example.com/mockup/tee/102/black-m-side.png?camera_label=side',
           'https://images.example.com/mockup/tee/102/black-m-front.png?camera_label=front',
           'https://images.example.com/mockup/tee/102/black-m-back.png?camera_label=back',
           'https://images.example.com/mockup/tee/103/white-s-side.png?camera_label=side',
           'https://images.example.com/mockup/tee/103/white-s-front.png?camera_label=front',
           'https://images.example.com/mockup/tee/103/white-s-back.png?camera_label=back',
-          'https://images.example.com/mockup/tee/104/white-m-side.png?camera_label=side',
-          'https://images.example.com/mockup/tee/104/white-m-front.png?camera_label=front',
-          'https://images.example.com/mockup/tee/104/white-m-back.png?camera_label=back',
           'https://images.example.com/mockup/tee/105/white-5xl-front.png?camera_label=front',
         ],
         'printifyVariants': {
@@ -490,12 +486,24 @@ void main() {
       expect(find.byKey(const ValueKey('product-color-Black')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-XS')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-M')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('product-size-XS')));
+      await tester.pumpAndSettle();
+      expect(find.text('Size: XS'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/mockup/tee/102/black-m-front.png?camera_label=front',
+        )),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('product-size-M')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('product-color-White')));
       await tester.pumpAndSettle();
       expect(find.text('Color: White'), findsOneWidget);
+      expect(find.text('Size: M'), findsOneWidget);
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/mockup/tee/104/white-m-front.png?camera_label=front',
+          'product-image-https://images.example.com/mockup/tee/103/white-s-front.png?camera_label=front',
         )),
         findsOneWidget,
       );
@@ -503,7 +511,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/mockup/tee/104/white-m-back.png?camera_label=back',
+          'product-image-https://images.example.com/mockup/tee/103/white-s-back.png?camera_label=back',
         )),
         findsOneWidget,
       );
@@ -511,11 +519,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey(
-          'product-image-https://images.example.com/mockup/tee/104/white-m-front.png?camera_label=front',
+          'product-image-https://images.example.com/mockup/tee/103/white-s-front.png?camera_label=front',
         )),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('product-size-5XL')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('product-size-5XL')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey(
+          'product-image-https://images.example.com/mockup/tee/105/white-5xl-front.png?camera_label=front',
+        )),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const ValueKey('product-size-S')));
       await tester.pumpAndSettle();
       expect(find.text('\$25.00'), findsOneWidget);
