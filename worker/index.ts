@@ -13,6 +13,7 @@ import {
   DELETE_FIELD,
   FirestoreConflict,
   createDoc,
+  deleteDoc,
   getDoc,
   queryEqual,
   setDoc,
@@ -611,7 +612,7 @@ async function fetchAllProducts(env: Env, shopId: string) {
   return products;
 }
 
-async function syncCatalog(env: Env, deletedProductId?: string) {
+async function syncCatalog(env: Env) {
   const currency = (env.PRODUCT_CURRENCY ?? "USD").toLowerCase();
   if (!/^[a-z]{3}$/.test(currency)) {
     throw new ApiError(503, "Product currency is not configured.", "backend_misconfigured");
@@ -629,14 +630,6 @@ async function syncCatalog(env: Env, deletedProductId?: string) {
           updatedAt: new Date(),
         },
       })),
-    );
-  }
-  if (deletedProductId && !products.some((product) => product.id === deletedProductId)) {
-    await setDoc(
-      env,
-      `products/${deletedProductId}`,
-      { active: false, updatedAt: new Date() },
-      true,
     );
   }
   const activeCount = mapped.filter((product) => product.document.active).length;
@@ -657,7 +650,6 @@ async function syncProducts(request: Request, env: Env) {
   if (request.method !== "GET" && request.method !== "POST") {
     return methodNotAllowed("GET, POST");
   }
-  let deletedProductId: string | undefined;
   if (request.method === "GET") {
     if (!hasCronSecret(request, env)) {
       throw new ApiError(401, "Not authorized to run catalog sync.", "unauthenticated");
@@ -681,15 +673,21 @@ async function syncProducts(request: Request, env: Env) {
       }
       if (topic.includes("delete")) {
         const resource = body.resource;
-        if (resource && typeof resource === "object" && "id" in resource) {
-          deletedProductId = String((resource as Record<string, unknown>).id);
+        const productId =
+          resource && typeof resource === "object" && "id" in resource
+            ? String((resource as Record<string, unknown>).id)
+            : "";
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(productId)) {
+          throw new ApiError(400, "Printify deletion event has an invalid product ID.", "invalid_webhook");
         }
+        await deleteDoc(env, `products/${productId}`);
+        return jsonResponse(200, { received: true, deleted: true });
       }
     } else if (!hasCronSecret(request, env)) {
       throw new ApiError(401, "Not authorized to run catalog sync.", "unauthenticated");
     }
   }
-  return jsonResponse(200, { ok: true, ...(await syncCatalog(env, deletedProductId)) });
+  return jsonResponse(200, { ok: true, ...(await syncCatalog(env)) });
 }
 
 async function scheduledSync(env: Env) {

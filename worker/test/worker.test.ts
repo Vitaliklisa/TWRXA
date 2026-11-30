@@ -199,6 +199,10 @@ function mockExternalServices(
         const found = documents.get(suffix);
         return found ? jsonResponse(found) : new Response(null, { status: 404 });
       }
+      if (method === "DELETE") {
+        const existed = documents.delete(suffix);
+        return new Response(null, { status: existed ? 200 : 404 });
+      }
       if (method === "POST") {
         const documentId = url.searchParams.get("documentId");
         const fieldsBody = JSON.parse(String(init.body ?? "{}")) as {
@@ -506,6 +510,69 @@ describe("Cloudflare commerce API", () => {
         timestamp,
       ),
     ).toBe(false);
+  });
+
+  it("deletes a Firestore product only for a valid signed Printify deletion event", async () => {
+    const productPath = "products/printify-product-to-delete";
+    const services = mockExternalServices(
+      new Map([[productPath, document(productPath, { active: true, name: "Deleted shirt" })]]),
+    );
+    const secret = makeEnv().PRINTIFY_WEBHOOK_SECRET;
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const body = JSON.stringify({
+      type: "product:deleted",
+      resource: { id: "printify-product-to-delete" },
+    });
+    const rawBody = new TextEncoder().encode(body);
+    const prefix = new TextEncoder().encode(`${timestamp}.`);
+    const signed = new Uint8Array(prefix.length + rawBody.length);
+    signed.set(prefix);
+    signed.set(rawBody, prefix.length);
+    const signature = `sha256=${await hmacHex(secret, signed)}`;
+
+    const response = await worker.fetch(
+      new Request("https://api.twrxa.khomenko.de/api/sync-products", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Pfy-Signature": signature,
+          "X-Pfy-Timestamp": timestamp,
+        },
+        body,
+      }),
+      makeEnv(),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, deleted: true });
+    expect(services.documents.has(productPath)).toBe(false);
+    expect(
+      services.fetchMock.mock.calls.some((call) => String(call[0]).includes("api.printify.com")),
+    ).toBe(false);
+
+    const secondPath = "products/keep-this-product";
+    services.documents.set(
+      secondPath,
+      document(secondPath, { active: true, name: "Keep this shirt" }),
+    );
+    const rejected = await worker.fetch(
+      new Request("https://api.twrxa.khomenko.de/api/sync-products", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Pfy-Signature": "sha256=invalid",
+          "X-Pfy-Timestamp": timestamp,
+        },
+        body: JSON.stringify({
+          type: "product:deleted",
+          resource: { id: "keep-this-product" },
+        }),
+      }),
+      makeEnv(),
+    );
+
+    expect(rejected.status).toBe(401);
+    expect(services.documents.has(secondPath)).toBe(true);
   });
 
   it("creates a Stripe Checkout URL for the exact Firestore variant", async () => {

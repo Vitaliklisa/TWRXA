@@ -17,6 +17,7 @@ build/
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 macos/Runner/GoogleService-Info.plist
+*twrxa-shop-firebase-adminsdk*.json
 
 # --- Signing: never commit a keystore or its passwords ---
 android/key.properties

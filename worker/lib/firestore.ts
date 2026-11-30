@@ -163,6 +163,16 @@ export async function updateDoc(
   return decodeDocument(result);
 }
 
+export async function deleteDoc(env: Env, path: string) {
+  const response = await authorizedFetch(env, pathUrl(path), { method: "DELETE" });
+  if (response.status === 404) return false;
+  if (!response.ok) {
+    await logGoogleResponseFailure(response, "firestore-delete");
+    throw new ApiError(503, "Firestore delete failed.", "backend_unavailable");
+  }
+  return true;
+}
+
 export async function createDoc(env: Env, path: string, fields: Record<string, unknown>) {
   const segments = path.split("/");
   const id = segments.pop();

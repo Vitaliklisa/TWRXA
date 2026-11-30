@@ -87,8 +87,10 @@ Firebase project/account ID, or service-account data.
   Printify.
 - `GET /api/order-tracking?orderId=...` — requires the same Firebase account
   used for checkout and only returns that owner's order.
-- `POST /api/sync-products` — accepts signed Printify product webhooks. It
-  fetches all pages from the configured shop and upserts mapped products.
+- `POST /api/sync-products` — accepts signed Printify product webhooks.
+  Created/updated product events fetch the configured shop and upsert mapped
+  products; a signed `product:deleted` event removes the matching Firestore
+  product document.
 - `GET /api/sync-products` — runs a full sync only with
   `Authorization: Bearer <CRON_SECRET>`. The active Cloudflare Worker runs one
   daily cron at 09:00 UTC. Product webhooks are the near-real-time path; daily
@@ -203,7 +205,9 @@ npm run worker:deploy
 ```
 
 Set each required secret on the single Worker without putting its value in
-source control or chat:
+source control, chat, shell history, or command arguments. If a credential was
+shared or exposed, revoke/rotate it with its provider before uploading the
+replacement:
 
 ```powershell
 npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
