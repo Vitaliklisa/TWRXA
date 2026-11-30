@@ -17,4 +17,4 @@ pattern = "api.twrxa.khomenko.de"
 custom_domain = true
 
 [triggers]
-crons = ["0 9 * * *"]
+crons = ["*/15 * * * *"]

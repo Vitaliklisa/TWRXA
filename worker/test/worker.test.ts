@@ -150,7 +150,11 @@ function makeEnv(): Env {
 
 function mockExternalServices(
   initialDocuments: Map<string, Record<string, unknown>> = new Map(),
-  options: { throwOnStripe?: boolean } = {},
+  options: {
+    throwOnStripe?: boolean;
+    printifyProducts?: unknown[];
+    firestoreListPageSize?: number;
+  } = {},
 ) {
   const documents = new Map(initialDocuments);
   const writes = { orders: 0, events: 0 };
@@ -177,6 +181,14 @@ function mockExternalServices(
         users: [{ localId: "firebase-user-123", disabled: false, validSince: "0" }],
       });
     }
+    if (url.hostname === "api.printify.com") {
+      const page = Number(url.searchParams.get("page") ?? "1");
+      return jsonResponse({
+        data: page === 1 ? options.printifyProducts ?? [] : [],
+        current_page: page,
+        last_page: 1,
+      });
+    }
     if (url.hostname === "api.stripe.com") {
       if (url.pathname === "/v1/account") {
         stripeAccountLookups.push(method);
@@ -192,6 +204,42 @@ function mockExternalServices(
     if (url.hostname === "firestore.googleapis.com") {
       if (url.pathname.includes("/documents:runQuery")) {
         return jsonResponse([]);
+      }
+      if (method === "GET" && url.pathname.endsWith("/documents/products")) {
+        const allProducts = [...documents.entries()]
+          .filter(([path]) => path.startsWith("products/"))
+          .map(([, product]) => product);
+        const pageSize = options.firestoreListPageSize ?? 1000;
+        const offset = Number(url.searchParams.get("pageToken") ?? "0");
+        const page = allProducts.slice(offset, offset + pageSize);
+        const nextOffset = offset + page.length;
+        return jsonResponse({
+          documents: page,
+          ...(nextOffset < allProducts.length ? { nextPageToken: String(nextOffset) } : {}),
+        });
+      }
+      if (url.pathname.endsWith("/documents:commit") && method === "POST") {
+        const body = JSON.parse(String(init.body ?? "{}")) as {
+          writes?: Array<{
+            delete?: string;
+            update?: { name?: string; fields?: Record<string, Record<string, unknown>> };
+          }>;
+        };
+        for (const write of body.writes ?? []) {
+          const resourceName = write.delete ?? write.update?.name;
+          if (!resourceName) continue;
+          const documentPath = decodeURIComponent(resourceName.split("/documents/").pop() ?? "");
+          if (write.delete) {
+            documents.delete(documentPath);
+          } else if (write.update) {
+            documents.set(documentPath, {
+              name: write.update.name,
+              fields: write.update.fields ?? {},
+              updateTime: "2026-11-29T00:00:00.000000Z",
+            });
+          }
+        }
+        return jsonResponse({ writeResults: [] });
       }
       const marker = url.pathname.indexOf("/documents/");
       const suffix = decodeURIComponent(url.pathname.slice(marker + "/documents/".length));
@@ -229,20 +277,23 @@ function mockExternalServices(
       }
       if (method === "PATCH") {
         const existing = documents.get(suffix);
-        if (!existing) return new Response(null, { status: 404 });
+        if (!existing && url.searchParams.has("currentDocument.updateTime")) {
+          return new Response(null, { status: 404 });
+        }
         const expectedUpdateTime = url.searchParams.get("currentDocument.updateTime");
-        if (expectedUpdateTime && expectedUpdateTime !== existing.updateTime) {
+        if (expectedUpdateTime && expectedUpdateTime !== existing?.updateTime) {
           return jsonResponse({ error: "precondition failed" }, 409);
         }
         const fieldsBody = JSON.parse(String(init.body ?? "{}")) as {
           fields?: Record<string, Record<string, unknown>>;
         };
-        const currentFields = existing.fields as Record<string, Record<string, unknown>>;
+        const currentFields = (existing?.fields ?? {}) as Record<string, Record<string, unknown>>;
         for (const [key, value] of Object.entries(fieldsBody.fields ?? {})) {
           currentFields[key] = value;
         }
         const updated = {
           ...existing,
+          name: existing?.name ?? `projects/twrxa-shop/databases/(default)/documents/${suffix}`,
           fields: currentFields,
           updateTime: `2026-11-24T21:00:0${writes.orders + 2}.000000Z`,
         };
@@ -573,6 +624,78 @@ describe("Cloudflare commerce API", () => {
 
     expect(rejected.status).toBe(401);
     expect(services.documents.has(secondPath)).toBe(true);
+  });
+
+  it("scheduled catalog sync upserts Printify products and removes only stale Printify docs", async () => {
+    const initialDocuments = new Map([
+      [
+        "products/current-product",
+        document("products/current-product", {
+          source: "printify",
+          printifyProductId: "current-product",
+          name: "Old current title",
+        }),
+      ],
+      [
+        "products/stale-printify-product",
+        document("products/stale-printify-product", {
+          source: "printify",
+          printifyProductId: "stale-printify-product",
+          name: "Removed product",
+        }),
+      ],
+      [
+        "products/legacy-printify-product",
+        document("products/legacy-printify-product", {
+          printifyProductId: "legacy-printify-product",
+          name: "Legacy removed product",
+        }),
+      ],
+      [
+        "products/manual-product",
+        document("products/manual-product", {
+          source: "manual",
+          name: "Keep manual product",
+        }),
+      ],
+    ]);
+    const services = mockExternalServices(initialDocuments, {
+      printifyProducts: [
+        {
+          id: "current-product",
+          title: "Current product title",
+          visible: true,
+          variants: [{ id: 7001, title: "Black / M", price: 2500 }],
+        },
+      ],
+      firestoreListPageSize: 2,
+    });
+    const env = makeEnv();
+    env.CRON_SECRET = "";
+    const scheduledTasks: Promise<unknown>[] = [];
+
+    worker.scheduled(
+      { cron: "*/15 * * * *", scheduledTime: Date.now() },
+      env,
+      { waitUntil: (promise) => scheduledTasks.push(promise) },
+    );
+    await Promise.all(scheduledTasks);
+
+    expect(scheduledTasks).toHaveLength(1);
+    expect(services.documents.has("products/current-product")).toBe(true);
+    expect(services.documents.has("products/stale-printify-product")).toBe(false);
+    expect(services.documents.has("products/legacy-printify-product")).toBe(false);
+    expect(services.documents.has("products/manual-product")).toBe(true);
+    const currentProduct = services.documents.get("products/current-product");
+    expect(
+      (currentProduct?.fields as Record<string, unknown> | undefined)?.name,
+    ).toEqual({ stringValue: "Current product title" });
+    expect(
+      services.fetchMock.mock.calls.filter((call) => {
+        const url = new URL(String(call[0]));
+        return url.pathname.endsWith("/documents/products");
+      }),
+    ).toHaveLength(2);
   });
 
   it("creates a Stripe Checkout URL for the exact Firestore variant", async () => {

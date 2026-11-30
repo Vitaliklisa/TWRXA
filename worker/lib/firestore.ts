@@ -173,6 +173,57 @@ export async function deleteDoc(env: Env, path: string) {
   return true;
 }
 
+export async function deleteDocsBatch(env: Env, paths: string[]) {
+  for (let start = 0; start < paths.length; start += 400) {
+    const writes = paths.slice(start, start + 400).map((path) => ({
+      delete: documentResourceName(path),
+    }));
+    const response = await authorizedFetch(env, `${apiRoot}/documents:commit`, {
+      method: "POST",
+      body: JSON.stringify({ writes }),
+    });
+    if (!response.ok) {
+      await logGoogleResponseFailure(response, "firestore-batch-delete");
+      throw new ApiError(503, "Firestore batch delete failed.", "backend_unavailable");
+    }
+  }
+}
+
+export async function listDocs(
+  env: Env,
+  collection: string,
+  pageToken?: string,
+) {
+  const segments = documentPathSegments(collection);
+  if (segments.length % 2 !== 1) {
+    throw new TypeError("Invalid Firestore collection path.");
+  }
+  const collectionPath = segments.map(encodeURIComponent).join("/");
+  const url = new URL(`${apiRoot}/documents/${collectionPath}`);
+  url.searchParams.set("pageSize", "1000");
+  if (pageToken) url.searchParams.set("pageToken", pageToken);
+
+  const response = await authorizedFetch(env, url);
+  if (!response.ok) {
+    await logGoogleResponseFailure(response, "firestore-list");
+    throw new ApiError(503, "Firestore list request failed.", "backend_unavailable");
+  }
+  const result = (await response.json()) as {
+    documents?: Record<string, unknown>[];
+    nextPageToken?: unknown;
+  };
+  if (result.documents !== undefined && !Array.isArray(result.documents)) {
+    throw new ApiError(503, "Firestore returned an invalid document list.", "backend_unavailable");
+  }
+  return {
+    documents: (result.documents ?? []).map(decodeDocument),
+    nextPageToken:
+      typeof result.nextPageToken === "string" && result.nextPageToken
+        ? result.nextPageToken
+        : undefined,
+  };
+}
+
 export async function createDoc(env: Env, path: string, fields: Record<string, unknown>) {
   const segments = path.split("/");
   const id = segments.pop();

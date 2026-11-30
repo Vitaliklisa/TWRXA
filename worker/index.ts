@@ -14,7 +14,9 @@ import {
   FirestoreConflict,
   createDoc,
   deleteDoc,
+  deleteDocsBatch,
   getDoc,
+  listDocs,
   queryEqual,
   setDoc,
   setDocsBatch,
@@ -632,6 +634,30 @@ async function syncCatalog(env: Env) {
       })),
     );
   }
+  const currentProductIds = new Set(mapped.map((product) => product.id));
+  const staleProductPaths: string[] = [];
+  const seenPageTokens = new Set<string>();
+  let pageToken: string | undefined;
+  while (true) {
+    const page = await listDocs(env, "products", pageToken);
+    for (const product of page.documents) {
+      const isPrintifyProduct =
+        product.fields.source === "printify" ||
+        (typeof product.fields.printifyProductId === "string" &&
+          product.fields.printifyProductId.length > 0);
+      if (isPrintifyProduct && !currentProductIds.has(product.id)) {
+        staleProductPaths.push(`products/${product.id}`);
+      }
+    }
+    if (!page.nextPageToken) break;
+    if (seenPageTokens.has(page.nextPageToken)) {
+      throw new Error("Firestore product listing returned a repeated page token.");
+    }
+    seenPageTokens.add(page.nextPageToken);
+    pageToken = page.nextPageToken;
+  }
+  await deleteDocsBatch(env, staleProductPaths);
+
   const activeCount = mapped.filter((product) => product.document.active).length;
   await setDoc(
     env,
@@ -643,7 +669,11 @@ async function syncCatalog(env: Env) {
     },
     true,
   );
-  return { fetched: mapped.length, active: activeCount };
+  return {
+    fetched: mapped.length,
+    active: activeCount,
+    deleted: staleProductPaths.length,
+  };
 }
 
 async function syncProducts(request: Request, env: Env) {

@@ -92,9 +92,9 @@ Firebase project/account ID, or service-account data.
   products; a signed `product:deleted` event removes the matching Firestore
   product document.
 - `GET /api/sync-products` — runs a full sync only with
-  `Authorization: Bearer <CRON_SECRET>`. The active Cloudflare Worker runs one
-  daily cron at 09:00 UTC. Product webhooks are the near-real-time path; daily
-  sync alone cannot guarantee an update within 60 minutes.
+  `Authorization: Bearer <CRON_SECRET>` when manually invoked. The Worker also
+  polls Printify every 15 minutes and reconciles Printify-owned Firestore
+  product documents, so catalog sync does not depend on webhooks.
 - `GET /api/health` — reports configuration booleans and sync/deployment
   timestamps, never secret values.
 
@@ -131,11 +131,12 @@ curl.exe -H "Authorization: Bearer $env:CRON_SECRET" `
 Remove-Item Env:CRON_SECRET
 ```
 
-The scheduled sync uses that same bearer secret. Signed Printify product
-webhooks use `PRINTIFY_WEBHOOK_SECRET`; request bodies from other sources are
-rejected unless they carry the cron bearer secret. Removed products are marked
-inactive when a signed delete webhook identifies them. Syncs never delete
-Firestore documents.
+This bearer secret is for manual `GET /api/sync-products` requests. Cloudflare's
+scheduled event invokes the catalog sync internally and does not call this HTTP
+endpoint or require the bearer secret. Signed Printify product webhooks use
+`PRINTIFY_WEBHOOK_SECRET`; other `POST` requests must carry the cron bearer
+secret. A signed `product:deleted` webhook deletes the matching Firestore
+product document.
 
 Firestore creates the `products` collection on the first write. The
 `variantMatrix` is read by the product detail UI, which submits the exact
@@ -167,9 +168,10 @@ certificate for a Custom Domain; do not also create a CNAME to `workers.dev`,
 because an existing CNAME blocks Custom Domain creation. The domain must be
 in an active Cloudflare zone.
 
-The single Worker has one daily catalog-sync cron at 09:00 UTC. Keep the
-schedule on this Worker only; do not add separate cron triggers to endpoint
-environments.
+The single Worker runs catalog sync every 15 minutes. Its scheduled handler
+calls the sync function directly, without invoking the HTTP authorization
+check. Keep the schedule on this Worker only; do not add separate cron
+triggers to endpoint environments.
 
 Set these **secrets** after the Worker has been deployed once. The service
 account JSON replaces the three `FIREBASE_ADMIN_*` Vercel variables. The
