@@ -18,3 +18,12 @@ custom_domain = true
 
 [triggers]
 crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+
+[observability.issues]
+enabled = false
+
+[observability.logs]
+enabled = true

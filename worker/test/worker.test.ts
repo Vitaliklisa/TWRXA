@@ -822,6 +822,36 @@ describe("Cloudflare commerce API", () => {
     );
   });
 
+  it("allows Vercel preflight and includes CORS headers on sync authorization errors", async () => {
+    const env = makeEnv();
+    env.APP_ALLOWED_ORIGINS = "https://twrxa.vercel.app";
+    const preflight = await worker.fetch(
+      new Request("https://api.twrxa.khomenko.de/api/sync-products", {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://twrxa.vercel.app",
+          "Access-Control-Request-Method": "GET",
+          "Access-Control-Request-Headers": "authorization",
+        },
+      }),
+      env,
+    );
+    const unauthorized = await worker.fetch(
+      new Request("https://api.twrxa.khomenko.de/api/sync-products", {
+        headers: { Origin: "https://twrxa.vercel.app" },
+      }),
+      env,
+    );
+
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe("https://twrxa.vercel.app");
+    expect(preflight.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, OPTIONS");
+    expect(unauthorized.status).toBe(401);
+    expect(unauthorized.headers.get("Access-Control-Allow-Origin")).toBe(
+      "https://twrxa.vercel.app",
+    );
+  });
+
   it("adds Connect destination and fee only for a separate account", async () => {
     const services = mockExternalServices(checkoutProductDocuments());
     const env = makeEnv();

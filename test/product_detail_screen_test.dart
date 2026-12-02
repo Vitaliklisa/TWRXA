@@ -376,6 +376,25 @@ void main() {
           'https://images.example.com/mockup/tee/103/white-s-back.png?camera_label=back',
           'https://images.example.com/mockup/tee/105/white-5xl-front.png?camera_label=front',
         ],
+        'colors': [
+          {
+            'name': 'Black',
+            'hex': '#123456',
+            'images': [
+              'https://images.example.com/mockup/tee/102/black-m-front.png?camera_label=front',
+            ],
+          },
+          {
+            'name': 'White',
+            'hex': '#89ABCD',
+            'images': <String>[],
+          },
+          {
+            'name': 'Mystery Mauve',
+            'hex': null,
+            'images': <String>[],
+          },
+        ],
         'printifyVariants': {
           'Black / XS': 106,
           'Black / S': 101,
@@ -383,6 +402,7 @@ void main() {
           'White / S': 103,
           'White / M': 104,
           'White / 5XL': 105,
+          'Mystery Mauve / M': 107,
         },
         'printifyVariantPrices': {
           'Black / XS': 2400,
@@ -391,11 +411,13 @@ void main() {
           'White / S': 2500,
           'White / M': 2800,
           'White / 5XL': 3200,
+          'Mystery Mauve / M': 2400,
         },
         'variantMatrix': [
           {
             'variantKey': 'Black / XS',
             'color': 'Black',
+            'colorHex': '#123456',
             'size': 'XS',
             'printifyVariantId': 106,
             'unitAmount': 2400,
@@ -403,6 +425,7 @@ void main() {
           {
             'variantKey': 'Black / S',
             'color': 'Black',
+            'colorHex': '#123456',
             'size': 'S',
             'printifyVariantId': 101,
             'unitAmount': 2500,
@@ -410,6 +433,7 @@ void main() {
           {
             'variantKey': 'Black / M',
             'color': 'Black',
+            'colorHex': '#123456',
             'size': 'M',
             'printifyVariantId': 102,
             'unitAmount': 2800,
@@ -417,6 +441,7 @@ void main() {
           {
             'variantKey': 'White / S',
             'color': 'White',
+            'colorHex': '#89ABCD',
             'size': 'S',
             'printifyVariantId': 103,
             'unitAmount': 2500,
@@ -424,6 +449,7 @@ void main() {
           {
             'variantKey': 'White / M',
             'color': 'White',
+            'colorHex': '#89ABCD',
             'size': 'M',
             'printifyVariantId': 104,
             'unitAmount': 2800,
@@ -431,9 +457,17 @@ void main() {
           {
             'variantKey': 'White / 5XL',
             'color': 'White',
+            'colorHex': '#89ABCD',
             'size': '5XL',
             'printifyVariantId': 105,
             'unitAmount': 3200,
+          },
+          {
+            'variantKey': 'Mystery Mauve / M',
+            'color': 'Mystery Mauve',
+            'size': 'M',
+            'printifyVariantId': 107,
+            'unitAmount': 2400,
           },
         ],
       });
@@ -484,6 +518,18 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('product-color-Black')), findsOneWidget);
+      final blackSwatchImage = tester.widget<Image>(
+        find.byKey(const ValueKey('product-color-image-Black')),
+      );
+      expect(
+        (blackSwatchImage.image as NetworkImage).url,
+        'https://images.example.com/mockup/tee/102/black-m-front.png?camera_label=front',
+      );
+      expect(find.text('Mystery Mauve'), findsOneWidget);
+      final unmappedSwatch = tester.widget<ColoredBox>(
+        find.byKey(const ValueKey('product-color-fallback-Mystery Mauve')),
+      );
+      expect(unmappedSwatch.color, const Color(0xFF727A75));
       expect(find.byKey(const ValueKey('product-size-XS')), findsOneWidget);
       expect(find.byKey(const ValueKey('product-size-M')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('product-size-XS')));

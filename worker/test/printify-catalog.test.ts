@@ -37,6 +37,7 @@ describe("Printify catalog mapping", () => {
       {
         variantKey: "L",
         color: "White",
+        colorHex: "#FFFFFF",
         size: "L",
         printifyVariantId: 1001,
         unitAmount: 2500,
@@ -111,6 +112,43 @@ describe("Printify catalog mapping", () => {
     ]);
   });
 
+  it("maps known color names and leaves unknown colors unmapped", () => {
+    const mapped = mapPrintifyProduct(
+      {
+        id: "shirt-with-color-swatches",
+        title: "Test Shirt",
+        visible: true,
+        variants: [
+          { id: 1161, title: "Graphite Heather / M", price: 2500 },
+          { id: 1162, title: "Maroon / M", price: 2500 },
+          { id: 1163, title: "Sage / M", price: 2500 },
+          { id: 1164, title: "Coral Silk / M", price: 2500 },
+          { id: 1165, title: "Ice Grey / M", price: 2500 },
+          { id: 1166, title: "Navy / M", price: 2500 },
+          { id: 1167, title: "Heather Blue / M", price: 2500 },
+          { id: 1168, title: "Unlisted Color / M", price: 2500 },
+        ],
+      },
+      "USD",
+    );
+
+    expect(mapped.document.variantMatrix.map(({ color, colorHex }) => [color, colorHex])).toEqual([
+      ["Graphite Heather", "#54565B"],
+      ["Maroon", "#5C2331"],
+      ["Sage", "#9CAF88"],
+      ["Coral Silk", "#F88379"],
+      ["Ice Grey", "#D3D3D3"],
+      ["Navy", "#1A2421"],
+      ["Heather Blue", "#3887C7"],
+      ["Unlisted Color", null],
+    ]);
+    expect(mapped.document.colors[mapped.document.colors.length - 1]).toEqual({
+      name: "Unlisted Color",
+      hex: null,
+      images: [],
+    });
+  });
+
   it("groups product images by their Printify variant color", () => {
     const mapped = mapPrintifyProduct(
       {
@@ -152,6 +190,21 @@ describe("Printify catalog mapping", () => {
       ],
       White: ["https://images.example.com/white-front.jpg"],
     });
+    expect(mapped.document.colors).toEqual([
+      {
+        name: "Black",
+        hex: "#000000",
+        images: [
+          "https://images.example.com/black-front.jpg",
+          "https://images.example.com/black-back.jpg",
+        ],
+      },
+      {
+        name: "White",
+        hex: "#FFFFFF",
+        images: ["https://images.example.com/white-front.jpg"],
+      },
+    ]);
   });
 
   it("does not expose unresolved numeric option IDs as customer-facing labels", () => {

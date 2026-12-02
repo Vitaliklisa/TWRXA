@@ -16,6 +16,7 @@ class StoreProduct {
     required this.icon,
     this.images = const [],
     this.variantImages = const {},
+    this.colors = const [],
     this.printifyVariants = const {},
     this.printifyVariantPrices = const {},
     this.variantMatrix = const [],
@@ -36,6 +37,7 @@ class StoreProduct {
   final IconData icon;
   final List<String> images;
   final Map<String, List<String>> variantImages;
+  final List<StoreProductColor> colors;
   final Map<String, int> printifyVariants;
   final Map<String, int> printifyVariantPrices;
   final List<StoreProductVariant> variantMatrix;
@@ -55,12 +57,31 @@ class StoreProduct {
       printifyVariants.keys.any(_isSize) ||
       variantMatrix.any((variant) => variant.size != null);
 
-  List<String> get colorOptions => variantMatrix
-      .map((variant) => variant.color)
-      .whereType<String>()
-      .toSet()
-      .toList()
-    ..sort();
+  List<StoreProductColor> get colorSwatches {
+    if (colors.isNotEmpty) return colors;
+    final swatches = <String, StoreProductColor>{};
+    for (final variant in variantMatrix) {
+      final name = variant.color;
+      if (name == null || swatches.containsKey(name)) continue;
+      swatches[name] = StoreProductColor(
+        name: name,
+        hex: variant.colorHex,
+        images: imagesForColor(name),
+      );
+    }
+    return swatches.values.toList()
+      ..sort((left, right) => left.name.compareTo(right.name));
+  }
+
+  List<String> get colorOptions =>
+      colorSwatches.map((swatch) => swatch.name).toList(growable: false);
+
+  StoreProductColor? colorSwatchFor(String name) {
+    for (final swatch in colorSwatches) {
+      if (swatch.name == name) return swatch;
+    }
+    return null;
+  }
 
   List<String> get sizeOptions {
     final sizes = variantMatrix
@@ -314,6 +335,7 @@ class StoreProduct {
     );
     final images = _readImages(data['images']);
     final variantImages = _readVariantImages(data['variantImages']);
+    final colors = _readColors(data['colors']);
 
     return StoreProduct(
       id: snapshot.id,
@@ -336,6 +358,7 @@ class StoreProduct {
       icon: _iconForCategory(category),
       images: images,
       variantImages: variantImages,
+      colors: colors,
       printifyVariants: variants,
       printifyVariantPrices: variantPrices,
       variantMatrix: variantMatrix,
@@ -382,6 +405,7 @@ class StoreProductVariant {
     required this.printifyVariantId,
     required this.unitAmount,
     this.color,
+    this.colorHex,
     this.size,
   });
 
@@ -389,12 +413,25 @@ class StoreProductVariant {
   final int printifyVariantId;
   final int unitAmount;
   final String? color;
+  final String? colorHex;
   final String? size;
 
   String? get label {
     final values = [color, size].whereType<String>().toList();
     return values.isEmpty ? null : values.join(' / ');
   }
+}
+
+class StoreProductColor {
+  const StoreProductColor({
+    required this.name,
+    required this.hex,
+    required this.images,
+  });
+
+  final String name;
+  final String? hex;
+  final List<String> images;
 }
 
 bool _isSize(String value) => const {
@@ -475,6 +512,34 @@ Map<String, List<String>> _readVariantImages(Object? value) {
   return Map<String, List<String>>.unmodifiable(result);
 }
 
+List<StoreProductColor> _readColors(Object? value) {
+  if (value == null) return const [];
+  if (value is! List) {
+    throw const FormatException('Product colors must be a list.');
+  }
+  final result = <StoreProductColor>[];
+  for (final entry in value) {
+    if (entry is! Map ||
+        entry['name'] is! String ||
+        (entry['name'] as String).trim().isEmpty) {
+      throw const FormatException('Product colors contain an invalid entry.');
+    }
+    final name = (entry['name'] as String).trim();
+    final rawHex = entry['hex'];
+    final images = _readImages(entry['images']);
+    result.add(
+      StoreProductColor(
+        name: name,
+        hex: rawHex is String && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(rawHex)
+            ? rawHex
+            : null,
+        images: images,
+      ),
+    );
+  }
+  return List<StoreProductColor>.unmodifiable(result);
+}
+
 List<StoreProductVariant> _readVariantMatrix(Object? value) {
   if (value == null) return const [];
   if (value is! List) {
@@ -490,6 +555,7 @@ List<StoreProductVariant> _readVariantMatrix(Object? value) {
     final printifyVariantId = entry['printifyVariantId'];
     final unitAmount = entry['unitAmount'];
     final color = entry['color'];
+    final rawColorHex = entry['colorHex'];
     final size = entry['size'];
     if (variantKey is! String ||
         variantKey.isEmpty ||
@@ -509,6 +575,10 @@ List<StoreProductVariant> _readVariantMatrix(Object? value) {
         printifyVariantId: printifyVariantId,
         unitAmount: unitAmount,
         color: color is String ? color : null,
+        colorHex: rawColorHex is String &&
+                RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(rawColorHex)
+            ? rawColorHex
+            : null,
         size: size is String ? size : null,
       ),
     );

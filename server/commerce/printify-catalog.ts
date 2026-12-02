@@ -1,3 +1,5 @@
+import { colorHex } from "../../shared/printify-colors.ts";
+
 export type PrintifyVariant = {
   id: number;
   title?: string;
@@ -185,6 +187,7 @@ export function mapPrintifyProduct(
     return {
       variantKey: key,
       color: entry.color,
+      colorHex: colorHex(entry.color),
       size: entry.size,
       printifyVariantId: variantId,
       unitAmount: entry.variant.price,

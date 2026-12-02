@@ -63,6 +63,15 @@ test("maps color and size combinations to unique active Printify variants", () =
 
   assert.equal(result.document.active, true);
   assert.deepEqual(
+    result.document.variantMatrix.map(({ color, colorHex }) => [color, colorHex]),
+    [
+      ["Black", "#000000"],
+      ["Black", "#000000"],
+      ["White", "#FFFFFF"],
+      ["White", "#FFFFFF"],
+    ],
+  );
+  assert.deepEqual(
     result.document.variantMatrix.map(({ color, size, printifyVariantId, unitAmount }) => ({
       color,
       size,

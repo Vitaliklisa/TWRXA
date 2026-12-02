@@ -1,3 +1,5 @@
+import { colorHex } from "./printify-colors.ts";
+
 export type PrintifyVariant = {
   id: number;
   title?: string;
@@ -243,6 +245,7 @@ export function mapPrintifyProduct(product: PrintifyProduct, currency: string, n
     return {
       variantKey: key,
       color: entry.color,
+      colorHex: colorHex(entry.color),
       size: entry.size,
       printifyVariantId: variantId,
       unitAmount: entry.variant.price,
@@ -284,6 +287,15 @@ export function mapPrintifyProduct(product: PrintifyProduct, currency: string, n
       }
     }
   }
+  const colors = [
+    ...new Set(
+      entries.map((entry) => entry.color).filter((color): color is string => Boolean(color)),
+    ),
+  ].map((name) => ({
+    name,
+    hex: colorHex(name),
+    images: variantImages[name] ?? [],
+  }));
   const tags = Array.isArray(product.tags)
     ? product.tags.filter((tag): tag is string => typeof tag === "string")
     : [];
@@ -309,6 +321,7 @@ export function mapPrintifyProduct(product: PrintifyProduct, currency: string, n
       currency: currency.toLowerCase(),
       images,
       variantImages,
+      colors,
       imageUrl: images[0] ?? null,
       category: tags[0] ?? (entries.some((entry) => entry.size) ? "APPAREL" : "ACCESSORIES"),
       tags,

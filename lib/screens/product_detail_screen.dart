@@ -18,47 +18,15 @@ const _panel = Color(0xFF111613);
 const _accent = Color(0xFF39FF14);
 const _muted = Color(0xFF9BA69E);
 const _line = Color(0xFF28312B);
+const _unmappedSwatch = Color(0xFF727A75);
 const _recommendedCardWidth = 188.0;
 const _recommendedCardSpacing = 14.0;
 
-Color _swatchColor(String name) {
-  final normalized = name.trim().toLowerCase();
-  final hex = RegExp(r'^#?([0-9a-f]{6})$').firstMatch(normalized);
-  if (hex != null) {
-    return Color(0xFF000000 | int.parse(hex.group(1)!, radix: 16));
-  }
-  if (normalized.contains('antique cherry') ||
-      normalized.contains('cherry red')) {
-    return const Color(0xFFA51C30);
-  }
-  if (normalized.contains('charcoal')) {
-    return const Color(0xFF36454F);
-  }
-  if (normalized.contains('heather green')) {
-    return const Color(0xFF6B8E23);
-  }
-  if (normalized.contains('black')) {
-    return const Color(0xFF000000);
-  }
-  if (normalized.contains('white') || normalized.contains('cream')) {
-    return const Color(0xFFF8F7F2);
-  }
-  if (normalized.contains('navy')) return const Color(0xFF192A4A);
-  if (normalized.contains('blue')) return const Color(0xFF3887C7);
-  if (normalized.contains('red')) return const Color(0xFFD63838);
-  if (normalized.contains('green')) return const Color(0xFF4E9A64);
-  if (normalized.contains('yellow')) return const Color(0xFFF2D34F);
-  if (normalized.contains('orange')) return const Color(0xFFE98236);
-  if (normalized.contains('pink')) return const Color(0xFFE98AA8);
-  if (normalized.contains('purple')) return const Color(0xFF8C5BB5);
-  if (normalized.contains('brown')) return const Color(0xFF795438);
-  if (normalized.contains('grey') || normalized.contains('gray')) {
-    return const Color(0xFF858A88);
-  }
-  if (normalized.contains('natural') || normalized.contains('sand')) {
-    return const Color(0xFFD9CBB0);
-  }
-  return const Color(0xFF727A75);
+Color? _swatchColor(String? hex) {
+  if (hex == null) return null;
+  final match = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(hex);
+  if (match == null) return null;
+  return Color(0xFF000000 | int.parse(match.group(1)!, radix: 16));
 }
 
 class ProductDetailScreen extends ConsumerStatefulWidget {
@@ -830,56 +798,92 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     required bool enabled,
   }) {
     final selected = _resolvedColor(product) == color;
-    final swatch = _swatchColor(color);
+    final colorData = product.colorSwatchFor(color);
+    final swatch = _swatchColor(colorData?.hex);
+    final fallbackColor = swatch ?? _unmappedSwatch;
+    final imageUrl = colorData != null && colorData.images.isNotEmpty
+        ? colorData.images.first
+        : null;
+    final isUnmapped = imageUrl == null && swatch == null;
     return _HoverScale(
       scale: 1.08,
-      child: Semantics(
-        label: 'Color: $color',
-        button: enabled,
-        selected: selected,
-        child: InkWell(
-          key: ValueKey('product-color-$color'),
-          onTap: enabled ? () => _selectColor(color, product) : null,
-          customBorder: const CircleBorder(),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: 44,
-            height: 44,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected ? _accent : _line,
-                width: selected ? 2 : 1,
-              ),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: _accent.withValues(alpha: 0.38),
-                        blurRadius: 9,
-                        spreadRadius: 1,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            label: isUnmapped ? 'Color: $color, not mapped' : 'Color: $color',
+            button: enabled,
+            selected: selected,
+            child: InkWell(
+              key: ValueKey('product-color-$color'),
+              onTap: enabled ? () => _selectColor(color, product) : null,
+              customBorder: const CircleBorder(),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? _accent : _line,
+                    width: selected ? 2 : 1,
+                  ),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: _accent.withValues(alpha: 0.38),
+                            blurRadius: 9,
+                            spreadRadius: 1,
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: ClipOval(
+                  key: ValueKey('product-color-swatch-$color'),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        key: ValueKey('product-color-fallback-$color'),
+                        color: fallbackColor,
                       ),
-                    ]
-                  : const [],
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: swatch,
-                shape: BoxShape.circle,
-                border: Border.all(color: _line.withValues(alpha: 0.7)),
+                      if (imageUrl != null)
+                        Image.network(
+                          imageUrl,
+                          key: ValueKey('product-color-image-$color'),
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              ColoredBox(color: fallbackColor),
+                        ),
+                      if (selected)
+                        Center(
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: fallbackColor.computeLuminance() > 0.55
+                                ? Colors.black
+                                : Colors.white,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              child: selected
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 16,
-                      color: swatch.computeLuminance() > 0.55
-                          ? Colors.black
-                          : Colors.white,
-                    )
-                  : null,
             ),
           ),
-        ),
+          if (isUnmapped)
+            SizedBox(
+              width: 72,
+              child: Text(
+                color,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: _muted),
+              ),
+            ),
+        ],
       ),
     );
   }
